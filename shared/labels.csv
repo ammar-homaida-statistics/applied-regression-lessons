@@ -1,1 +1,8 @@
 key,en
+app_title,Simple linear regression (pipeline test)
+n,Sample size n
+beta1,True slope
+sigma,Error standard deviation
+seed,Random seed
+true_line,True line
+fitted_line,Fitted OLS line
