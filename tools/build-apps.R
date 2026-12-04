@@ -6,11 +6,16 @@
 # Shiny auto-sources the R/ subfolder of an app.
 #
 # Usage, from the project root:
-#   Rscript tools/build-apps.R             # sync only (then test with shiny::runApp())
-#   Rscript tools/build-apps.R --export    # sync + export all apps to site-apps/
+#   Terminal:        Rscript tools/build-apps.R [--export]
+#   RStudio Console: source("tools/build-apps.R")            # sync only
+#                    do_export <- TRUE; source("tools/build-apps.R")   # sync + export
+# --export (or do_export <- TRUE) also exports all apps with Shinylive to site-apps/.
 
-args      <- commandArgs(trailingOnly = TRUE)
-do_export <- "--export" %in% args
+if (interactive()) {
+  if (!exists("do_export")) do_export <- FALSE
+} else {
+  do_export <- "--export" %in% commandArgs(trailingOnly = TRUE)
+}
 
 if (!file.exists("_quarto.yml")) stop("Run this script from the project root.")
 
@@ -23,7 +28,8 @@ app_dirs <- app_dirs[file.exists(file.path(app_dirs, "app.R"))]
 
 if (length(app_dirs) == 0L) {
   message("No apps found (expected apps/NN-name/app.R). Nothing to do.")
-  quit(save = "no", status = 0)
+  app_dirs <- character(0)
+  do_export <- FALSE
 }
 
 # 1. Sync ---------------------------------------------------------------

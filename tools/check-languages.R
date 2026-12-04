@@ -8,11 +8,11 @@
 # file modification time for untracked or locally modified files.
 #
 # Usage, from the project root:
-#   Rscript tools/check-languages.R            # report only
-#   Rscript tools/check-languages.R --strict   # exit status 1 if anything is MISSING
+#   Terminal:        Rscript tools/check-languages.R [--strict]
+#   RStudio Console: source("tools/check-languages.R")
+# --strict: exit status 1 if anything is MISSING (for CI; ignored in an interactive session)
 
-args   <- commandArgs(trailingOnly = TRUE)
-strict <- "--strict" %in% args
+strict <- !interactive() && "--strict" %in% commandArgs(trailingOnly = TRUE)
 
 if (!file.exists("_quarto.yml")) stop("Run this script from the project root.")
 
