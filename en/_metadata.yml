@@ -1,12 +1,11 @@
 # Settings for every page under en/
+# Format options only. PDF output is switched on per page:
+# lessons, exercises and solutions declare  format: {html: default, pdf: default}
 lang: en
 
-format:
-  html: default
-  pdf:
-    pdf-engine: lualatex
-    documentclass: article
-    papersize: a4
-    toc: true
-    number-sections: true
-    colorlinks: true
+pdf-engine: lualatex
+documentclass: article
+papersize: a4
+toc: true
+number-sections: true
+colorlinks: true

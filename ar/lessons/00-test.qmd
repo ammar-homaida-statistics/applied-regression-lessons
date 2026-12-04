@@ -1,0 +1,38 @@
+---
+title: "صفحة اختبار المسار (مؤقتة)"
+format:
+  html: default
+  pdf: default
+---
+
+تختبر هذه الصفحة مسار الإخراج، وستُحذف قبل نشر الدرس الأول.
+
+## معادلة وإحالة
+
+يُعطى ميل خط المربعات الصغرى (Least Squares) في الانحدار البسيط بالعلاقة
+
+$$
+\hat{\beta}_1 = \frac{S_{xy}}{S_{xx}}
+  = \frac{\sum_{i=1}^{n}(x_i-\bar{x})(y_i-\bar{y})}{\sum_{i=1}^{n}(x_i-\bar{x})^2}.
+$$ {#eq-slope}
+
+نتحقق من @eq-slope عدديًا أدناه.
+
+## شيفرة R
+
+```{r}
+#| label: check-slope
+set.seed(2026)
+fit <- lm(dist ~ speed, data = cars)
+x <- cars$speed; y <- cars$dist
+b1 <- sum((x - mean(x)) * (y - mean(y))) / sum((x - mean(x))^2)
+stopifnot(all.equal(unname(coef(fit)[2]), b1))
+coef(fit)
+```
+
+## جدول
+
+| المصطلح | الرمز |
+|---|---|
+| الميل (Slope) | $\hat{\beta}_1$ |
+| حجم العينة (Sample size) | $n$ |

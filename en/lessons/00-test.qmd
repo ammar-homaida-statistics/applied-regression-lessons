@@ -1,0 +1,38 @@
+---
+title: "Pipeline test page (temporary)"
+format:
+  html: default
+  pdf: default
+---
+
+This page tests the rendering pipeline. It will be deleted before Lesson 1 is published.
+
+## An equation and a cross-reference
+
+The least-squares slope in simple regression is
+
+$$
+\hat{\beta}_1 = \frac{S_{xy}}{S_{xx}}
+  = \frac{\sum_{i=1}^{n}(x_i-\bar{x})(y_i-\bar{y})}{\sum_{i=1}^{n}(x_i-\bar{x})^2}.
+$$ {#eq-slope}
+
+@eq-slope is checked numerically below.
+
+## R code
+
+```{r}
+#| label: check-slope
+set.seed(2026)
+fit <- lm(dist ~ speed, data = cars)
+x <- cars$speed; y <- cars$dist
+b1 <- sum((x - mean(x)) * (y - mean(y))) / sum((x - mean(x))^2)
+stopifnot(all.equal(unname(coef(fit)[2]), b1))
+coef(fit)
+```
+
+## A table
+
+| Term | Symbol |
+|---|---|
+| Slope | $\hat{\beta}_1$ |
+| Sample size | $n$ |

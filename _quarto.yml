@@ -27,10 +27,12 @@ website:
       title: "Applied Regression (EN)"
       contents:
         - en/index.qmd
+        - en/lessons/00-test.qmd     # temporary pipeline test
     - id: ar
       title: "الانحدار التطبيقي"
       contents:
         - ar/index.qmd
+        - ar/lessons/00-test.qmd     # temporary pipeline test
   page-footer:
     center: "Text © 2026 Ammar Homaida, CC BY-SA 4.0 · Code: MIT"
 

@@ -4,6 +4,15 @@
 *_files/
 *.tex
 *.log
+*.aux
+*.toc
+*.out
+# HTML/PDF left beside sources by an interrupted render
+/index.html
+/en/**/*.html
+/ar/**/*.html
+/en/**/*.pdf
+/ar/**/*.pdf
 
 # Generated app files
 /site-apps/
@@ -19,5 +28,3 @@
 Thumbs.db
 desktop.ini
 .DS_Store
-
-**/*.quarto_ipynb

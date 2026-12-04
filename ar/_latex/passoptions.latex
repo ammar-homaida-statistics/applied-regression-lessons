@@ -1,0 +1,18 @@
+% Options for packages loaded elsewhere
+\PassOptionsToPackage{unicode$for(hyperrefoptions)$,$hyperrefoptions$$endfor$}{hyperref}
+\PassOptionsToPackage{hyphens}{url}
+$if(colorlinks)$
+\PassOptionsToPackage{dvipsnames,svgnames,x11names}{xcolor}
+$endif$
+$if(CJKmainfont)$
+\PassOptionsToPackage{space}{xeCJK}
+$endif$
+%
+% --- Course override (ar/ only) ----------------------------------------------
+% Quarto 1.9 loads selnolig under LuaLaTeX whenever `lang` is set; selnolig
+% handles English/German ligatures only and crashes on Arabic text.
+% Mark it as already loaded, so \usepackage{selnolig} is skipped.
+% Copied from Quarto 1.9.38 share/formats/pdf/pandoc/passoptions.latex;
+% re-check this file when Quarto is upgraded.
+\expandafter\def\csname ver@selnolig.sty\endcsname{2000/01/01}
+\expandafter\def\csname opt@selnolig.sty\endcsname{}

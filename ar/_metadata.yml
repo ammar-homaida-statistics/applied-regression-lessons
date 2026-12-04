@@ -1,17 +1,17 @@
 # Settings for every page under ar/
-# PROVISIONAL: the Arabic PDF engine, font and RTL handling are finalised
-# in the Lesson 1 pilot (course-plan-v2.md §7). Items marked [VERIFY] must be
-# tested in the first dummy render.
+# Format options only. PDF output is switched on per page:
+# lessons, exercises and solutions declare  format: {html: default, pdf: default}
+# PROVISIONAL: Arabic PDF settings are finalised in the Lesson 1 pilot
+# (course-plan-v2.md section 7).
 lang: ar
 dir: rtl
 
-format:
-  html: default
-  pdf:
-    pdf-engine: lualatex          # babel bidi=basic expected under LuaLaTeX [VERIFY]
-    documentclass: article
-    papersize: a4
-    toc: true
-    number-sections: true
-    colorlinks: true
-    mainfont: "Amiri"             # must be installed on the PC and in CI [VERIFY]
+pdf-engine: lualatex            # babel with bidi=basic (Quarto's template)
+documentclass: article
+papersize: a4
+toc: true
+number-sections: true
+colorlinks: true
+mainfont: "Amiri"               # must be installed on the PC and in CI
+template-partials:
+  - _latex/passoptions.latex    # skips selnolig, which crashes on Arabic
