@@ -1,0 +1,12 @@
+# Settings for every page under en/
+lang: en
+
+format:
+  html: default
+  pdf:
+    pdf-engine: lualatex
+    documentclass: article
+    papersize: a4
+    toc: true
+    number-sections: true
+    colorlinks: true

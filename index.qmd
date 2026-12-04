@@ -1,0 +1,21 @@
+---
+title: "Applied Regression Analysis: From OLS to Shrinkage Estimators"
+subtitle: "تحليل الانحدار التطبيقي: من المربعات الصغرى العادية إلى مقدِّرات الانكماش"
+format: html
+toc: false
+---
+
+A bilingual course (English / Arabic), from simple linear regression to ridge, Liu and Liu-type estimators under multicollinearity. Each lesson comes with an interactive app.
+
+مقرر ثنائي اللغة (الإنجليزية / العربية)، من الانحدار الخطي البسيط إلى مقدِّرات الحافة وليو ومن نوع ليو في ظل التعدد الخطي. يرافق كلَّ درس تطبيقٌ تفاعلي.
+
+::: {.grid}
+::: {.g-col-6}
+[English →](en/index.qmd){.btn .btn-primary .btn-lg}
+:::
+::: {.g-col-6}
+[← العربية](ar/index.qmd){.btn .btn-primary .btn-lg}
+:::
+:::
+
+*Under construction.* Text: CC BY-SA 4.0 · Code: MIT.

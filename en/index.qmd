@@ -1,0 +1,25 @@
+---
+title: "Applied Regression Analysis: From OLS to Shrinkage Estimators"
+format: html
+---
+
+This course develops linear regression from simple least squares to biased (shrinkage) estimators used under multicollinearity. It is aimed at upper-undergraduate and early master's students. Each lesson has a written text (web page and PDF), exercises with public solutions, an interactive app, and an English–Arabic–Turkish glossary.
+
+## Lessons
+
+1. Simple linear regression
+2. Inference in simple regression
+3. Multiple regression in matrix form
+4. Inference in multiple regression
+5. Regression diagnostics
+6. Multicollinearity
+7. Ridge regression
+8. Liu and Liu-type estimators
+9. Monte Carlo comparison of estimators
+10. Capstone case study
+
+*Lessons appear here as they are completed.*
+
+## Licence
+
+Text: [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Code: MIT.

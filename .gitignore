@@ -1,0 +1,21 @@
+# Quarto output
+/_site/
+/.quarto/
+*_files/
+*.tex
+*.log
+
+# Generated app files
+/site-apps/
+/apps/*/R/
+
+# R / RStudio
+.Rhistory
+.RData
+.Rproj.user/
+.Ruserdata
+
+# OS
+Thumbs.db
+desktop.ini
+.DS_Store

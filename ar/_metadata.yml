@@ -1,0 +1,17 @@
+# Settings for every page under ar/
+# PROVISIONAL: the Arabic PDF engine, font and RTL handling are finalised
+# in the Lesson 1 pilot (course-plan-v2.md §7). Items marked [VERIFY] must be
+# tested in the first dummy render.
+lang: ar
+dir: rtl
+
+format:
+  html: default
+  pdf:
+    pdf-engine: lualatex          # babel bidi=basic expected under LuaLaTeX [VERIFY]
+    documentclass: article
+    papersize: a4
+    toc: true
+    number-sections: true
+    colorlinks: true
+    mainfont: "Amiri"             # must be installed on the PC and in CI [VERIFY]
