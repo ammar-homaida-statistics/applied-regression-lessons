@@ -12,8 +12,8 @@ project:
 
 website:
   title: "Applied Regression Analysis"
-  # site-url: https://<github-user>.github.io/applied-regression-lessons/   # set after publishing
-  # repo-url: https://github.com/<github-user>/applied-regression-lessons    # set after publishing
+  site-url: https://ammar-homaida-statistics.github.io/applied-regression-lessons/
+  repo-url: https://github.com/ammar-homaida-statistics/applied-regression-lessons
   navbar:
     left:
       - text: "English"
