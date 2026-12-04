@@ -17,10 +17,8 @@ toc: true
 number-sections: true
 colorlinks: true
 mainfont: "Amiri"               # must be installed on the PC and in CI
-babeloptions:
-  - layout=tabular              # experimental: RTL tables (testing)
 template-partials:
-  - _latex/passoptions.latex    # skips selnolig; code/output LTR
+  - _latex/passoptions.latex    # skips selnolig; code/output as English (LTR)
 
 # --- Interface labels (Quarto ships no Arabic set) ---
 language:

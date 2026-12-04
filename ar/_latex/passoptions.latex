@@ -17,7 +17,8 @@ $endif$
 \expandafter\def\csname ver@selnolig.sty\endcsname{2000/01/01}
 \expandafter\def\csname opt@selnolig.sty\endcsname{}
 %
-% Code (highlighted) and code output (verbatim) always run left-to-right,
-% otherwise parentheses and minus signs are reordered in an RTL document.
-\AddToHook{env/Highlighting/begin}{\pardir TLT\textdir TLT}
-\AddToHook{env/verbatim/begin}{\pardir TLT\textdir TLT}
+% Code (Shaded/Highlighting) and code output (verbatim) are typeset as English,
+% so babel treats them as left-to-right: no reordering, no mirrored brackets.
+\AddToHook{package/babel/after}{\babelprovide[import]{english}}
+\AddToHook{env/Shaded/begin}{\otherlanguage{english}}
+\AddToHook{env/verbatim/begin}{\otherlanguage{english}}
