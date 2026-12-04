@@ -16,3 +16,8 @@ $endif$
 % re-check this file when Quarto is upgraded.
 \expandafter\def\csname ver@selnolig.sty\endcsname{2000/01/01}
 \expandafter\def\csname opt@selnolig.sty\endcsname{}
+%
+% Code (highlighted) and code output (verbatim) always run left-to-right,
+% otherwise parentheses and minus signs are reordered in an RTL document.
+\AddToHook{env/Highlighting/begin}{\pardir TLT\textdir TLT}
+\AddToHook{env/verbatim/begin}{\pardir TLT\textdir TLT}

@@ -6,6 +6,10 @@
 lang: ar
 dir: rtl
 
+# --- HTML ---
+css: ar.css                     # code, output and math stay LTR
+
+# --- PDF ---
 pdf-engine: lualatex            # babel with bidi=basic (Quarto's template)
 documentclass: article
 papersize: a4
@@ -13,5 +17,21 @@ toc: true
 number-sections: true
 colorlinks: true
 mainfont: "Amiri"               # must be installed on the PC and in CI
+babeloptions:
+  - layout=tabular              # experimental: RTL tables (testing)
 template-partials:
-  - _latex/passoptions.latex    # skips selnolig, which crashes on Arabic
+  - _latex/passoptions.latex    # skips selnolig; code/output LTR
+
+# --- Interface labels (Quarto ships no Arabic set) ---
+language:
+  toc-title-document: "المحتويات"
+  toc-title-website: "في هذه الصفحة"
+  crossref-eq-prefix: "المعادلة"
+  crossref-fig-title: "الشكل"
+  crossref-fig-prefix: "الشكل"
+  crossref-tbl-title: "الجدول"
+  crossref-tbl-prefix: "الجدول"
+  crossref-sec-prefix: "القسم"
+  section-title-references: "المراجع"
+  section-title-footnotes: "الحواشي"
+  code-summary: "الشيفرة"
