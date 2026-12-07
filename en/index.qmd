@@ -7,16 +7,17 @@ This course develops linear regression from simple least squares to biased (shri
 
 ## Lessons
 
-1. Simple linear regression
-2. Inference in simple regression
-3. Multiple regression in matrix form
-4. Inference in multiple regression
-5. Regression diagnostics
-6. Multicollinearity
-7. Ridge regression
-8. Liu and Liu-type estimators
-9. Monte Carlo comparison of estimators
-10. Capstone case study
+1. Simple linear regression: estimation and inference
+2. Multiple regression in matrix form
+3. Inference and prediction in multiple regression
+4. Categorical predictors, interactions and model selection
+5. Regression diagnostics and remedies
+6. Multicollinearity: consequences and detection
+7. Biased estimation: bias–variance trade-off, MSE criteria and canonical form
+8. Ridge regression (with a short comparison with the lasso)
+9. Liu and Liu-type estimators
+10. Monte Carlo comparison of estimators
+11. Capstone case study
 
 *Lessons appear here as they are completed.*
 

@@ -20,6 +20,16 @@ website:
         href: en/index.qmd
       - text: "العربية"
         href: ar/index.qmd
+    right:
+      - icon: github
+        href: https://github.com/ammar-homaida-statistics/applied-regression-lessons
+        aria-label: "GitHub repository of this course"
+      - icon: mortarboard
+        href: https://scholar.google.com/citations?user=FJEmQRIAAAAJ
+        aria-label: "Google Scholar profile of Ammar Homaida"
+      - icon: linkedin
+        href: https://www.linkedin.com/in/ammar-homaida
+        aria-label: "LinkedIn profile of Ammar Homaida"
   # One sidebar per language; a page shows the sidebar that lists it.
   # Lessons are added here one by one as they are written (keeps teaching order explicit).
   sidebar:
@@ -27,11 +37,13 @@ website:
       title: "Applied Regression (EN)"
       contents:
         - en/index.qmd
+        - en/about.qmd
         - en/lessons/00-test.qmd     # temporary pipeline test
     - id: ar
       title: "الانحدار التطبيقي"
       contents:
         - ar/index.qmd
+        - ar/about.qmd
         - ar/lessons/00-test.qmd     # temporary pipeline test
   page-footer:
     center: "Text © 2026 Ammar Homaida, CC BY-SA 4.0 · Code: MIT"

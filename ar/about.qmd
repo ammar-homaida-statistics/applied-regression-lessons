@@ -1,0 +1,25 @@
+---
+title: "عن المؤلف"
+format: html
+---
+
+**د. عمار حميضه، دكتوراه في الإحصاء**
+
+حصل عمار حميضه على درجة الدكتوراه في الإحصاء من جامعة غازي في أنقرة (2025)، وعلى الماجستير في الإحصاء من جامعة غازي (2019)، وعلى الإجازة في الإحصاء الرياضي من جامعة حلب. تتناول أبحاثه التقدير المتحيز (مقدِّرات الانكماش، Shrinkage Estimators) في ظل التعدد الخطي (Multicollinearity)، ولا سيما مقدِّر الحافة (Ridge) ومقدِّر ليو (Liu) والمقدِّر من نوع ليو (Liu-type)، إلى جانب فترات التنبؤ (Prediction Intervals) والانحدار الضبابي (Fuzzy Regression) ومحاكاة مونت كارلو (Monte Carlo Simulation). يقيم في أنقرة، تركيا، ويعمل أساسًا بلغة R، ويدرّس الإحصاء بالعربية والإنجليزية. وهو مؤسس أكاديمية الإحصاء السهل (Easy Statistics Academy).
+
+## عن هذا المقرر
+
+نشأ هذا المقرر من مجال بحث المؤلف؛ فهو ينتقل من طريقة المربعات الصغرى البسيطة إلى مقدِّرات الانكماش التي درسها في أطروحة الدكتوراه، مع التحقق العددي من كل صيغة، وتطبيق تفاعلي يرافق كل درس. وجميع النصوص والشيفرات والحلول متاحة بتراخيص مفتوحة.
+
+## الملفات التعريفية
+
+- الموقع الإلكتروني: [Easy Statistics Academy](https://easystatisticsacademy.com/)
+- الباحث العلمي من Google ‏(Google Scholar): [scholar.google.com](https://scholar.google.com/citations?user=FJEmQRIAAAAJ)
+- ResearchGate: [researchgate.net/profile/Ammar-Homaida](https://www.researchgate.net/profile/Ammar-Homaida)
+- ORCID: [0000-0003-3675-2274](https://orcid.org/0000-0003-3675-2274)
+- LinkedIn: [linkedin.com/in/ammar-homaida](https://www.linkedin.com/in/ammar-homaida)
+- GitHub: [ammar-homaida-statistics](https://github.com/ammar-homaida-statistics)
+
+## الاستشهاد بهذا المقرر
+
+Homaida, A. (2026). *Applied Regression Analysis: From OLS to Shrinkage Estimators* [Open course, English and Arabic]. <https://ammar-homaida-statistics.github.io/applied-regression-lessons/>

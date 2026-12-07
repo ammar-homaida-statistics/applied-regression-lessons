@@ -1,0 +1,25 @@
+---
+title: "About the author"
+format: html
+---
+
+**Ammar Homaida, PhD (Statistics)**
+
+Ammar Homaida holds a PhD in Statistics from Gazi University, Ankara (2025), an MSc in Statistics from Gazi University (2019) and a BSc in Mathematical Statistics from the University of Aleppo. His research concerns biased (shrinkage) estimation under multicollinearity, in particular ridge, Liu and Liu-type estimators, together with prediction intervals, fuzzy regression and Monte Carlo simulation. He is based in Ankara, Türkiye, works mainly in R, and teaches statistics in Arabic and English. He is the founder of Easy Statistics Academy.
+
+## About this course
+
+This course grew out of his research area. It leads from simple least squares to the shrinkage estimators studied in his doctoral work, with every formula checked numerically and every lesson accompanied by an interactive app. All text, code and solutions are openly licensed.
+
+## Profiles
+
+- Website: [Easy Statistics Academy](https://easystatisticsacademy.com/)
+- Google Scholar: [scholar.google.com](https://scholar.google.com/citations?user=FJEmQRIAAAAJ)
+- ResearchGate: [researchgate.net/profile/Ammar-Homaida](https://www.researchgate.net/profile/Ammar-Homaida)
+- ORCID: [0000-0003-3675-2274](https://orcid.org/0000-0003-3675-2274)
+- LinkedIn: [linkedin.com/in/ammar-homaida](https://www.linkedin.com/in/ammar-homaida)
+- GitHub: [ammar-homaida-statistics](https://github.com/ammar-homaida-statistics)
+
+## Citing this course
+
+Homaida, A. (2026). *Applied Regression Analysis: From OLS to Shrinkage Estimators* [Open course, English and Arabic]. <https://ammar-homaida-statistics.github.io/applied-regression-lessons/>
