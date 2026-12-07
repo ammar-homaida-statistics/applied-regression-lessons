@@ -1,0 +1,589 @@
+---
+title: "Lesson 1. Simple linear regression: estimation and inference"
+author: "Ammar Homaida"
+format:
+  html: default
+  pdf: default
+---
+
+::: {.callout-note}
+## Learning objectives
+
+By the end of this lesson you will be able to:
+
+1. State the simple linear regression model and its assumptions, and interpret $\beta_0$ and $\beta_1$ in context.
+2. Derive the least-squares estimators $\hat\beta_1 = S_{xy}/S_{xx}$ and $\hat\beta_0 = \bar y - \hat\beta_1 \bar x$, compute them by hand and in R, and check them against `lm()`.
+3. Show that the estimators are unbiased, derive $\operatorname{Var}(\hat\beta_1) = \sigma^2/S_{xx}$, estimate $\sigma^2$ by $s^2 = \mathrm{SSE}/(n-2)$ and explain the divisor $n-2$; decompose $\mathrm{SST} = \mathrm{SSR} + \mathrm{SSE}$ and interpret $R^2$ together with its limits.
+4. Test $H_0\colon \beta_1 = 0$ and construct a confidence interval for $\beta_1$ using the $t_{n-2}$ distribution, and interpret both.
+5. Distinguish a confidence interval for the mean response at $x_0$ from a prediction interval for a new observation, compute both, and explain why the prediction interval does not shrink to zero width as $n$ grows.
+:::
+
+```{r}
+#| label: setup
+#| include: false
+# Hidden: course functions for internal checks only. All code shown
+# to students is base R and runs in a fresh R session.
+source("../../shared/R/slr.R")
+```
+
+## Intuition {#sec-intuition}
+
+Regression answers a simple question: *how does the average value of a response $Y$ change as an explanatory variable $x$ changes?* @fig-cars shows a classic example, the `cars` data supplied with R: the speed of 50 cars (miles per hour) and the distance they needed to stop (feet), recorded in the 1920s. Faster cars clearly need longer to stop, and the points scatter around an upward trend.
+
+```{r}
+#| label: fig-cars
+#| fig-cap: "Stopping distance against speed for the `cars` data, with the least-squares line. Vertical segments are the residuals."
+#| fig-width: 6
+#| fig-height: 4
+fit_cars <- lm(dist ~ speed, data = cars)
+plot(dist ~ speed, data = cars, pch = 19, col = "grey40",
+     xlab = "Speed (mph)", ylab = "Stopping distance (ft)")
+abline(fit_cars, col = "steelblue", lwd = 2)
+segments(cars$speed, cars$dist, cars$speed, fitted(fit_cars),
+         col = "firebrick", lty = 3)
+```
+
+A straight line summarises the trend. For any candidate line $y = b_0 + b_1 x$, the vertical distance from an observed point to the line, $y_i - (b_0 + b_1 x_i)$, is the error we make if we use the line to describe that point. We measure distances *vertically* because the aim is to describe $Y$ given $x$, not $x$ given $Y$.
+
+To choose one line we need a single measure of overall error. The method of **least squares** chooses the line that minimises the *sum of squared* vertical distances. Squaring is not the only possible choice (minimising the sum of absolute distances gives *least absolute deviations*, which is less sensitive to outlying points), but it has three advantages that make it the standard starting point: the minimiser has a simple closed form; it is linked directly to variances, so its statistical properties are easy to derive; and, when the errors are normal, it coincides with maximum likelihood.
+
+## The model and its assumptions {#sec-model}
+
+We observe $n$ pairs $(x_1, y_1), \ldots, (x_n, y_n)$. The **simple linear regression model** is
+
+$$
+Y_i = \beta_0 + \beta_1 x_i + \varepsilon_i, \qquad i = 1, \ldots, n,
+$$ {#eq-model}
+
+where $\beta_0$ (intercept) and $\beta_1$ (slope) are unknown parameters and $\varepsilon_i$ is a random error. The values $x_i$ are treated as **fixed** (known constants, or equivalently we condition on the observed $x$ values); all randomness is in the errors, and hence in $Y_i$.
+
+The assumptions are statements about the errors, and therefore about how the data were generated. Each has a clear meaning, a specific role, and a consequence when it fails.
+
+**A1 (correct mean).** $\operatorname{E}(\varepsilon_i) = 0$ for every $i$, so that $\operatorname{E}(Y_i) = \beta_0 + \beta_1 x_i$. This says that a straight line is the right description of how the *mean* of $Y$ depends on $x$: at every value of $x$ the errors average out to zero, with no systematic part left over. If the true relationship is curved, the errors are positive at some values of $x$ and negative at others, and the estimates describe the wrong line. For the `cars` data there is a physical reason to be cautious: braking distance grows roughly with the *square* of speed, so a straight line may only approximate the mean. Note that A1 cannot be checked by averaging the residuals, because their sum is zero by construction (@eq-resid-constraints); it is checked by looking for patterns in a residual plot (Lesson 5).
+
+**A2 (constant variance, or homoscedasticity).** $\operatorname{Var}(\varepsilon_i) = \sigma^2$ for every $i$: the scatter of $Y$ around the line is the same at all values of $x$. If the variance changes with $x$ (*heteroscedasticity*), the least-squares estimates remain unbiased, but the variance formulas in @sec-properties are wrong, so standard errors, tests and intervals become unreliable, and least squares is no longer the most precise linear unbiased method. In @fig-cars the spread of stopping distances appears to grow with speed.
+
+**A3 (uncorrelated errors).** $\operatorname{Cov}(\varepsilon_i, \varepsilon_j) = 0$ for $i \neq j$: knowing the error of one observation tells us nothing about the error of another. This typically fails for data collected over time (a time series), for repeated measurements on the same unit, and for clustered data such as patients within hospitals. The estimates stay unbiased, but the usual standard errors are wrong, often too small, which makes results look more precise than they are.
+
+**A4 (normality).** $\varepsilon_1, \ldots, \varepsilon_n$ are independent and $N(0, \sigma^2)$. Together with A1–A3 this fixes the full distribution of the data. It is needed for the *exact* $t$-tests and intervals in @sec-inference and @sec-prediction. For inference about $\beta_0$ and $\beta_1$, moderate departures from normality matter little in large samples; for prediction intervals they matter at any sample size (@sec-prediction).
+
+**The role of $x$.** Treating the $x_i$ as fixed also assumes that they are measured without error. If $x$ is recorded with random measurement error, the least-squares slope is biased towards zero (*attenuation*), however large the sample.
+
+| Assumption | Needed for | If it fails |
+|:-----------|:-----------|:------------|
+| A1 correct mean | Unbiased $\hat\beta_0, \hat\beta_1$; every later result | Estimates describe the wrong line; residual plot shows a pattern |
+| A2 constant variance | Variance formulas; Gauss–Markov; $t$-tests and intervals | Estimates still unbiased; standard errors, tests and intervals unreliable |
+| A3 uncorrelated errors | Variance formulas; Gauss–Markov; $t$-tests and intervals | Estimates still unbiased; standard errors usually too small |
+| A4 normality | Exact $t$-tests and intervals; prediction intervals | Slope inference approximately valid for large $n$; prediction intervals can have wrong coverage |
+
+: The assumptions of the simple linear regression model, what each is needed for, and the consequence of its failure. {#tbl-assumptions}
+
+Assumptions A1–A3 are enough for estimation (@sec-ls and @sec-properties). Assumption A4 is needed only for the *exact* $t$-based inference in @sec-inference and @sec-prediction.
+
+**Interpreting the parameters.** $\beta_1$ is the change in the *mean* of $Y$ when $x$ increases by one unit. $\beta_0$ is the mean of $Y$ when $x = 0$; it has a useful meaning only if $x = 0$ lies within, or close to, the range of the data. In the `cars` example no car has speed 0 (the smallest speed is 4 mph), so the intercept should not be read as a physical stopping distance. Finally, a regression slope describes association: it has a causal meaning only when the design (for example, a randomised experiment) supports one.
+
+## Least-squares estimation {#sec-ls}
+
+Define the least-squares criterion
+
+$$
+S(b_0, b_1) = \sum_{i=1}^{n} \bigl(y_i - b_0 - b_1 x_i\bigr)^2 .
+$$
+
+Setting both partial derivatives to zero gives the **normal equations**
+
+$$
+\sum_{i=1}^{n} \bigl(y_i - b_0 - b_1 x_i\bigr) = 0, \qquad
+\sum_{i=1}^{n} x_i \bigl(y_i - b_0 - b_1 x_i\bigr) = 0 .
+$$ {#eq-normal}
+
+We use the notation
+
+$$
+S_{xx} = \sum_{i=1}^{n} (x_i - \bar x)^2, \qquad
+S_{xy} = \sum_{i=1}^{n} (x_i - \bar x)(y_i - \bar y), \qquad
+S_{yy} = \sum_{i=1}^{n} (y_i - \bar y)^2 .
+$$
+
+The first normal equation gives $b_0 = \bar y - b_1 \bar x$. Substituting into the second, and using $\sum x_i (y_i - \bar y) = S_{xy}$ and $\sum x_i (x_i - \bar x) = S_{xx}$, gives $S_{xy} = b_1 S_{xx}$. Hence, provided $S_{xx} > 0$ (the $x$ values are not all equal),
+
+$$
+\hat\beta_1 = \frac{S_{xy}}{S_{xx}}, \qquad \hat\beta_0 = \bar y - \hat\beta_1 \bar x .
+$$ {#eq-ls}
+
+This stationary point is the unique minimum: $S$ is a quadratic function of $(b_0, b_1)$ whose Hessian matrix, $2\begin{pmatrix} n & \sum x_i \\ \sum x_i & \sum x_i^2 \end{pmatrix}$, has positive diagonal and determinant $4 n S_{xx} > 0$, so it is positive definite.
+
+The **fitted values** are $\hat y_i = \hat\beta_0 + \hat\beta_1 x_i$ and the **residuals** are $e_i = y_i - \hat y_i$. The normal equations (@eq-normal) say directly that
+
+$$
+\sum_{i=1}^{n} e_i = 0, \qquad \sum_{i=1}^{n} x_i e_i = 0 ,
+$$ {#eq-resid-constraints}
+
+and the formula for $\hat\beta_0$ shows that the fitted line always passes through the point $(\bar x, \bar y)$.
+
+**Equivalent forms of the slope.** The estimator $\hat\beta_1$ can be written in several ways. Each gives a different insight, and all give the same number.
+
+1. *Only $x$ needs centring.* Because $\sum (x_i - \bar x)\bar y = 0$,
+   $$\hat\beta_1 = \frac{\sum (x_i - \bar x)\, y_i}{S_{xx}} .$$
+2. *Computational form.* Expanding the sums gives
+   $$\hat\beta_1 = \frac{n \sum x_i y_i - \sum x_i \sum y_i}{n \sum x_i^2 - \left(\sum x_i\right)^2} .$$
+   This is convenient for hand calculation from a few totals, but it subtracts two large, nearly equal numbers and loses accuracy on a computer when the $x$ values are large. Software uses centred sums or matrix methods instead.
+3. *Correlation form.* $\hat\beta_1 = r\, s_y / s_x$, where $r$ is the sample correlation (see @eq-r2-r in @sec-fit). The slope is the correlation, rescaled from standard-deviation units to the units of $y$ per unit of $x$.
+4. *Weighted average of slopes through the centre.* For each point with $x_i \neq \bar x$, the line joining it to $(\bar x, \bar y)$ has slope $(y_i - \bar y)/(x_i - \bar x)$. Then
+   $$\hat\beta_1 = \sum_{i:\, x_i \neq \bar x} w_i \, \frac{y_i - \bar y}{x_i - \bar x}, \qquad w_i = \frac{(x_i - \bar x)^2}{S_{xx}}, \qquad \sum w_i = 1 .$$
+   Points far from $\bar x$ in the $x$ direction receive the largest weights, which is why a single extreme $x$ value can dominate the fit (dataset 4 of Anscombe's quartet in @sec-fit).
+5. *Weighted average of all pairwise slopes.* For each pair of points with $x_i \neq x_j$, let $b_{ij} = (y_j - y_i)/(x_j - x_i)$. Then
+   $$\hat\beta_1 = \frac{\sum_{i<j} (x_j - x_i)^2 \, b_{ij}}{\sum_{i<j} (x_j - x_i)^2} ,$$
+   because $\sum_{i<j} (x_j - x_i)(y_j - y_i) = n S_{xy}$ and $\sum_{i<j} (x_j - x_i)^2 = n S_{xx}$. Pairs that are far apart in $x$ determine a slope more reliably, and they receive more weight.
+
+The code below computes every form for the `cars` data and checks that they agree with `lm()`.
+
+```{r}
+#| label: slope-forms
+x <- cars$speed
+y <- cars$dist
+n <- length(x)
+Sxx <- sum((x - mean(x))^2)
+Sxy <- sum((x - mean(x)) * (y - mean(y)))
+
+b1_definition  <- Sxy / Sxx
+b1_centred_x   <- sum((x - mean(x)) * y) / Sxx
+b1_computation <- (n * sum(x * y) - sum(x) * sum(y)) /
+                  (n * sum(x^2) - sum(x)^2)
+b1_correlation <- cor(x, y) * sd(y) / sd(x)
+
+# weighted average of slopes through (mean(x), mean(y))
+w    <- (x - mean(x))^2 / Sxx
+keep <- x != mean(x)
+slopes_c  <- (y[keep] - mean(y)) / (x[keep] - mean(x))
+b1_centre <- sum(w[keep] * slopes_c)
+
+# weighted average of all pairwise slopes
+pairs <- combn(n, 2)            # all pairs i < j
+dx <- x[pairs[2, ]] - x[pairs[1, ]]
+dy <- y[pairs[2, ]] - y[pairs[1, ]]
+ok <- dx != 0
+b1_pairwise <- sum(dx[ok]^2 * (dy[ok] / dx[ok])) / sum(dx^2)
+
+forms <- c(definition  = b1_definition,
+           centred_x   = b1_centred_x,
+           computation = b1_computation,
+           correlation = b1_correlation,
+           centre      = b1_centre,
+           pairwise    = b1_pairwise)
+b1_lm <- unname(coef(lm(dist ~ speed, data = cars))["speed"])
+stopifnot(all(abs(forms - b1_lm) < 1e-10))
+round(forms, 6)
+```
+
+## Properties of the estimators {#sec-properties}
+
+**Linearity in the responses.** Write $k_i = (x_i - \bar x)/S_{xx}$. Because $\sum (x_i - \bar x)\bar y = 0$,
+
+$$
+\hat\beta_1 = \sum_{i=1}^{n} k_i Y_i, \qquad \text{with} \quad
+\sum k_i = 0, \quad \sum k_i x_i = 1, \quad \sum k_i^2 = \frac{1}{S_{xx}} .
+$$
+
+**Unbiasedness (A1).** $\operatorname{E}(\hat\beta_1) = \sum k_i (\beta_0 + \beta_1 x_i) = \beta_0 \sum k_i + \beta_1 \sum k_i x_i = \beta_1$, and $\operatorname{E}(\hat\beta_0) = \operatorname{E}(\bar Y) - \bar x \beta_1 = \beta_0 + \beta_1 \bar x - \beta_1 \bar x = \beta_0$.
+
+**Variances and covariance (A1–A3).** Since the $Y_i$ are uncorrelated with variance $\sigma^2$,
+
+$$
+\operatorname{Var}(\hat\beta_1) = \sigma^2 \sum k_i^2 = \frac{\sigma^2}{S_{xx}} .
+$$ {#eq-var-b1}
+
+Moreover $\operatorname{Cov}(\bar Y, \hat\beta_1) = \sum_i \tfrac{1}{n} k_i \sigma^2 = 0$. Writing $\hat\beta_0 = \bar Y - \hat\beta_1 \bar x$ then gives
+
+$$
+\operatorname{Var}(\hat\beta_0) = \sigma^2 \left( \frac{1}{n} + \frac{\bar x^2}{S_{xx}} \right), \qquad
+\operatorname{Cov}(\hat\beta_0, \hat\beta_1) = -\frac{\bar x \, \sigma^2}{S_{xx}} .
+$$ {#eq-var-b0}
+
+@eq-var-b1 shows how to obtain a precise slope: more observations and a wider spread of $x$ values both increase $S_{xx}$. The negative covariance when $\bar x > 0$ is intuitive: a line that is too steep must have too low an intercept to pass through $(\bar x, \bar y)$.
+
+**Gauss–Markov theorem.** Under A1–A3, among all estimators that are linear in $Y_1, \ldots, Y_n$ and unbiased, the least-squares estimators have the smallest variance: they are the *best linear unbiased estimators* (BLUE). We prove this in matrix form in Lesson 2. Note what the theorem does *not* say: a biased estimator may have a smaller mean squared error. That observation is the starting point of the shrinkage estimators in Lessons 7–9.
+
+**Estimating $\sigma^2$.** The residual sum of squares is $\mathrm{SSE} = \sum e_i^2$. A short calculation gives $\mathrm{SSE} = S_{yy} - \hat\beta_1^2 S_{xx}$. Under A1–A3, $\operatorname{E}(S_{yy}) = (n-1)\sigma^2 + \beta_1^2 S_{xx}$ and $\operatorname{E}(\hat\beta_1^2) = \operatorname{Var}(\hat\beta_1) + \beta_1^2 = \sigma^2/S_{xx} + \beta_1^2$. Therefore
+
+$$
+\operatorname{E}(\mathrm{SSE}) = (n-1)\sigma^2 + \beta_1^2 S_{xx} - \sigma^2 - \beta_1^2 S_{xx} = (n-2)\sigma^2 ,
+\qquad
+s^2 = \frac{\mathrm{SSE}}{n-2}
+$$ {#eq-s2}
+
+is an unbiased estimator of $\sigma^2$. The divisor $n-2$ has a simple interpretation: the $n$ residuals must satisfy the two linear constraints in @eq-resid-constraints, so only $n-2$ of them are free. We say that $s^2$ has $n - 2$ **degrees of freedom**, one lost for each estimated parameter. We call $s = \sqrt{s^2}$ the *residual standard error*, and replacing $\sigma$ by $s$ in @eq-var-b1 and @eq-var-b0 gives the estimated standard errors $\operatorname{se}(\hat\beta_1) = s/\sqrt{S_{xx}}$ and $\operatorname{se}(\hat\beta_0) = s\sqrt{1/n + \bar x^2/S_{xx}}$.
+
+## How well does the line fit? {#sec-fit}
+
+The total variation of the responses splits into a part explained by the line and a residual part:
+
+$$
+\underbrace{\sum (y_i - \bar y)^2}_{\mathrm{SST}}
+= \underbrace{\sum (\hat y_i - \bar y)^2}_{\mathrm{SSR}}
++ \underbrace{\sum (y_i - \hat y_i)^2}_{\mathrm{SSE}} .
+$$ {#eq-anova}
+
+The cross term $2\sum (\hat y_i - \bar y) e_i$ vanishes because $\hat y_i - \bar y = \hat\beta_1 (x_i - \bar x)$ and, by @eq-resid-constraints, $\sum (x_i - \bar x) e_i = 0$. The same expression gives $\mathrm{SSR} = \hat\beta_1^2 S_{xx}$.
+
+The **coefficient of determination** is the proportion of variation explained,
+
+$$
+R^2 = \frac{\mathrm{SSR}}{\mathrm{SST}} = 1 - \frac{\mathrm{SSE}}{\mathrm{SST}}, \qquad 0 \le R^2 \le 1 .
+$$ {#eq-r2}
+
+In simple regression $R^2$ is linked to the sample correlation $r = S_{xy}/\sqrt{S_{xx} S_{yy}}$:
+
+$$
+\hat\beta_1 = r \, \frac{s_y}{s_x}, \qquad R^2 = \frac{\hat\beta_1^2 S_{xx}}{S_{yy}} = \frac{S_{xy}^2}{S_{xx} S_{yy}} = r^2 ,
+$$ {#eq-r2-r}
+
+where $s_x$ and $s_y$ are the sample standard deviations of $x$ and $y$.
+
+**What $R^2$ does not tell you.** $R^2$ measures how closely the points cluster around the fitted line, and nothing more. It does not show whether a straight line is the right model, whether the assumptions hold, or whether a few points dominate the fit. It also depends on the range of $x$ in the sample: the same relationship observed over a wider range of $x$ gives a larger $R^2$.
+
+The four datasets of Anscombe's quartet (the `anscombe` data supplied with R) make this concrete. All four give almost the same fitted line and the same $R^2$ (@tbl-anscombe), yet the plots in @fig-anscombe show a straight-line relationship, a curve, a line distorted by one outlier, and a slope determined by a single point.
+
+```{r}
+#| label: tbl-anscombe
+#| tbl-cap: "Least-squares fits for Anscombe's four datasets (n = 11 each)."
+anscombe_tab <- data.frame(Dataset = character(4), Intercept = 0,
+                           Slope = 0, R2 = 0)
+for (j in 1:4) {
+  x <- anscombe[[paste0("x", j)]]
+  y <- anscombe[[paste0("y", j)]]
+  b1 <- sum((x - mean(x)) * (y - mean(y))) / sum((x - mean(x))^2)
+  b0 <- mean(y) - b1 * mean(x)
+  r2 <- cor(x, y)^2
+  fit <- lm(y ~ x)                  # check the hand formulas
+  stopifnot(isTRUE(all.equal(unname(coef(fit)), c(b0, b1))),
+            isTRUE(all.equal(summary(fit)$r.squared, r2)))
+  anscombe_tab[j, ] <- list(as.character(j), b0, b1, r2)
+}
+# knitr::kable() formats the table; print(anscombe_tab) also works
+knitr::kable(anscombe_tab, digits = 3, align = "crrr",
+             format.args = list(nsmall = 3))
+```
+
+```{r}
+#| label: fig-anscombe
+#| fig-cap: "Anscombe's quartet: four datasets with almost identical least-squares lines and R²."
+#| fig-width: 7
+#| fig-height: 5.5
+op <- par(mfrow = c(2, 2), mar = c(4, 4, 1.5, 1))
+for (j in 1:4) {
+  x <- anscombe[[paste0("x", j)]]; y <- anscombe[[paste0("y", j)]]
+  plot(x, y, pch = 19, col = "grey40",
+       xlim = c(3, 20), ylim = c(3, 13),
+       main = paste("Dataset", j), xlab = "x", ylab = "y")
+  abline(lm(y ~ x), col = "steelblue", lwd = 2)
+}
+par(op)
+```
+
+The lesson: always plot the data, and never judge a regression by $R^2$ alone.
+
+## Inference about the slope {#sec-inference}
+
+To test hypotheses and build intervals we add assumption A4. Then $\hat\beta_1 = \sum k_i Y_i$ is a linear combination of independent normal variables, so
+
+$$
+\hat\beta_1 \sim N\!\left(\beta_1, \frac{\sigma^2}{S_{xx}}\right) .
+$$
+
+It can also be shown (Lesson 3 gives the proof in matrix form) that $(n-2)s^2/\sigma^2 \sim \chi^2_{n-2}$ and that $s^2$ is independent of $\hat\beta_1$. Combining the two results,
+
+$$
+T = \frac{\hat\beta_1 - \beta_1}{\operatorname{se}(\hat\beta_1)}
+  = \frac{\hat\beta_1 - \beta_1}{s / \sqrt{S_{xx}}} \sim t_{n-2} .
+$$ {#eq-t}
+
+**Test of $H_0\colon \beta_1 = 0$.** The statistic is $t = \hat\beta_1 / \operatorname{se}(\hat\beta_1)$, and the two-sided $p$-value is $2\,P(T_{n-2} \ge |t|)$. A small $p$-value is evidence of a linear association between $x$ and the mean of $Y$. A large $p$-value does not show that there is no relationship: it may be non-linear, or the sample may be too small to detect it.
+
+**Confidence interval.** A $100(1-\alpha)\%$ confidence interval for $\beta_1$ is
+
+$$
+\hat\beta_1 \pm t_{n-2,\,1-\alpha/2} \; \frac{s}{\sqrt{S_{xx}}} ,
+$$ {#eq-ci-b1}
+
+where $t_{n-2,\,1-\alpha/2}$ is the $1-\alpha/2$ quantile of the $t_{n-2}$ distribution. The confidence level is a property of the *procedure*: in repeated samples from the same model, $100(1-\alpha)\%$ of the intervals constructed this way contain the true $\beta_1$. The app in @sec-app lets you watch this happen. The two-sided test at level $\alpha$ rejects $H_0\colon\beta_1 = 0$ exactly when the interval in @eq-ci-b1 excludes 0.
+
+Inference about $\beta_0$ has the same form, with $\operatorname{se}(\hat\beta_0)$ in place of $\operatorname{se}(\hat\beta_1)$; it is rarely of interest unless $x = 0$ is a meaningful value.
+
+If A4 fails but A1–A3 hold, the $t$-based test and interval for $\beta_1$ remain approximately valid in large samples, because $\hat\beta_1$ is a weighted sum of the errors and a central limit theorem applies, provided no single $x_i$ dominates $S_{xx}$ (formally, $\max_i (x_i - \bar x)^2 / S_{xx} \to 0$). All of these results rely on A1–A3, which are checked with residual plots in Lesson 5. In @fig-cars, for example, the spread of stopping distances appears to grow with speed, which casts doubt on A2.
+
+## Estimating the mean response versus predicting a new observation {#sec-prediction}
+
+At a chosen value $x_0$ there are two different questions:
+
+1. **What is the mean response** $\mu_0 = \beta_0 + \beta_1 x_0$? For example, the average stopping distance of all cars travelling at 20 mph.
+2. **What will a new observation** $Y_0 = \beta_0 + \beta_1 x_0 + \varepsilon_0$ be? For example, the stopping distance of the next car tested at 20 mph.
+
+Both use the same point estimate, $\hat y_0 = \hat\beta_0 + \hat\beta_1 x_0$, but their uncertainty is different.
+
+**Mean response.** Writing $\hat y_0 = \bar Y + \hat\beta_1 (x_0 - \bar x)$ and using $\operatorname{Cov}(\bar Y, \hat\beta_1) = 0$,
+
+$$
+\operatorname{Var}(\hat y_0) = \sigma^2 \left( \frac{1}{n} + \frac{(x_0 - \bar x)^2}{S_{xx}} \right) .
+$$
+
+**New observation.** The new error $\varepsilon_0$ is independent of the sample, so the prediction error $Y_0 - \hat y_0$ has mean zero and variance
+
+$$
+\operatorname{Var}(Y_0 - \hat y_0) = \sigma^2 + \operatorname{Var}(\hat y_0)
+= \sigma^2 \left( 1 + \frac{1}{n} + \frac{(x_0 - \bar x)^2}{S_{xx}} \right) .
+$$
+
+Under A1–A4, replacing $\sigma$ by $s$ gives the two intervals:
+
+$$
+\text{Confidence interval for } \mu_0: \quad
+\hat y_0 \pm t_{n-2,\,1-\alpha/2} \; s \sqrt{\frac{1}{n} + \frac{(x_0 - \bar x)^2}{S_{xx}}}
+$$ {#eq-ci-mean}
+
+$$
+\text{Prediction interval for } Y_0: \quad
+\hat y_0 \pm t_{n-2,\,1-\alpha/2} \; s \sqrt{1 + \frac{1}{n} + \frac{(x_0 - \bar x)^2}{S_{xx}}}
+$$ {#eq-pi}
+
+Three features follow from these formulas:
+
+- **Both intervals are narrowest at $x_0 = \bar x$** and widen as $x_0$ moves away from the centre of the data. Outside the observed range of $x$ (*extrapolation*), they also rest on the untestable assumption that the straight line continues to hold there.
+- **The prediction interval is always wider**, because it must also allow for the error $\varepsilon_0$ of the new observation.
+- **Only the confidence interval shrinks to zero width.** As $n$ grows, with the $x$ values spreading so that $S_{xx} \to \infty$, both $1/n$ and $(x_0-\bar x)^2/S_{xx}$ tend to 0, $s \to \sigma$ and $t_{n-2,\,0.975} \to z_{0.975} \approx 1.96$. The 95% confidence interval for $\mu_0$ therefore shrinks to the single point $\mu_0$, but the half-width of the 95% prediction interval tends to $1.96\,\sigma$, a total width of about $3.92\,\sigma$. More data tells us more about the mean, but it cannot remove the randomness of an individual observation.
+
+A final caution: the prediction interval depends on A4 much more than the confidence interval does. The confidence interval concerns an average, so the central limit theorem helps when the errors are not normal. The prediction interval concerns the single error $\varepsilon_0$, and no amount of data makes that error normal. If the errors are skewed or heavy-tailed, the prediction interval can have the wrong coverage even in very large samples.
+
+## Worked example in R {#sec-example}
+
+We now carry out every calculation of this lesson for the `cars` data, first by hand from the formulas and then with R's built-in functions, and check that the two agree. All code uses base R only and runs in a fresh R session. No random numbers are used here, so `set.seed()` is not needed; it appears in @sec-app.
+
+```{r}
+#| label: cars-hand
+x <- cars$speed                  # speed (mph)
+y <- cars$dist                   # stopping distance (ft)
+n <- length(x)
+
+# Least-squares estimates (Equation 3)
+Sxx <- sum((x - mean(x))^2)
+Sxy <- sum((x - mean(x)) * (y - mean(y)))
+b1  <- Sxy / Sxx
+b0  <- mean(y) - b1 * mean(x)
+
+# Fitted values, residuals and s^2 (Equation 7)
+yhat <- b0 + b1 * x
+e    <- y - yhat
+SSE  <- sum(e^2)
+s2   <- SSE / (n - 2)
+s    <- sqrt(s2)
+
+# Sums of squares and R^2 (Equations 8 and 9)
+SST <- sum((y - mean(y))^2)
+SSR <- sum((yhat - mean(y))^2)
+R2  <- SSR / SST
+
+# Standard errors (Equations 5 and 6, sigma replaced by s)
+se_b1 <- s / sqrt(Sxx)
+se_b0 <- s * sqrt(1 / n + mean(x)^2 / Sxx)
+
+# t-test of H0: beta1 = 0 and 95% CI (Equations 11 and 12)
+t_b1  <- b1 / se_b1
+p_b1  <- 2 * pt(abs(t_b1), df = n - 2, lower.tail = FALSE)
+q     <- qt(0.975, df = n - 2)
+ci_b1 <- b1 + c(-1, 1) * q * se_b1
+
+round(c(b0 = b0, b1 = b1, s = s, R2 = R2, se_b1 = se_b1,
+        t = t_b1, ci_low = ci_b1[1], ci_high = ci_b1[2]), 4)
+```
+
+The same quantities from `lm()`, with a check that every one agrees with the hand calculation:
+
+```{r}
+#| label: cars-lm
+fit <- lm(dist ~ speed, data = cars)
+cf  <- summary(fit)$coefficients
+stopifnot(
+  isTRUE(all.equal(unname(coef(fit)), c(b0, b1))),
+  isTRUE(all.equal(sigma(fit), s)),
+  isTRUE(all.equal(summary(fit)$r.squared, R2)),
+  isTRUE(all.equal(SST, SSR + SSE)),
+  isTRUE(all.equal(R2, cor(x, y)^2)),
+  isTRUE(all.equal(unname(cf[, "Std. Error"]), c(se_b0, se_b1))),
+  isTRUE(all.equal(cf["speed", "t value"], t_b1)),
+  isTRUE(all.equal(cf["speed", "Pr(>|t|)"], p_b1)),
+  isTRUE(all.equal(unname(confint(fit)["speed", ]), ci_b1)),
+  abs(sum(e)) < 1e-8,              # Equation 4
+  abs(sum(x * e)) < 1e-8
+)
+summary(fit)
+```
+
+**Interpretation.** Each additional mile per hour of speed is associated with an increase of about `r round(b1, 2)` ft in the *mean* stopping distance, with a 95% confidence interval from `r round(ci_b1[1], 2)` to `r round(ci_b1[2], 2)` ft per mph. In metric units (1 mph = 1.609344 km/h, 1 ft = 0.3048 m) this is about `r round(b1 * 0.3048 / 1.609344, 3)` m per km/h. The $t$ statistic is `r round(t_b1, 2)` on `r n - 2` degrees of freedom, so the slope is very clearly different from 0 ($p < 10^{-11}$). The line explains `r round(100 * R2)`% of the variation in stopping distance ($R^2 =$ `r round(R2, 3)`), and the residual standard error is $s =$ `r round(s, 2)` ft. The intercept, `r round(b0, 2)` ft, is negative and has no physical meaning: it is the value of the line at a speed of 0, far below the smallest observed speed (@sec-model).
+
+**Intervals at $x_0 = 20$ mph.** We compute @eq-ci-mean and @eq-pi by hand and compare them with `predict()`:
+
+```{r}
+#| label: cars-intervals
+x0  <- 20
+y0  <- b0 + b1 * x0
+h0  <- 1 / n + (x0 - mean(x))^2 / Sxx
+ci0 <- y0 + c(-1, 1) * q * s * sqrt(h0)       # mean response
+pi0 <- y0 + c(-1, 1) * q * s * sqrt(1 + h0)   # new observation
+
+new <- data.frame(speed = x0)
+p_ci <- predict(fit, new, interval = "confidence")
+p_pi <- predict(fit, new, interval = "prediction")
+stopifnot(isTRUE(all.equal(unname(p_ci[1, ]), c(y0, ci0))),
+          isTRUE(all.equal(unname(p_pi[1, ]), c(y0, pi0))))
+rbind(confidence = p_ci[1, ], prediction = p_pi[1, ])
+```
+
+At 20 mph the estimated *mean* stopping distance is `r round(y0, 1)` ft, with a 95% confidence interval from `r round(ci0[1], 1)` to `r round(ci0[2], 1)` ft. A *single* car tested at 20 mph, however, is predicted to need between `r round(pi0[1], 1)` and `r round(pi0[2], 1)` ft: the prediction interval is about `r round(diff(pi0) / diff(ci0), 1)` times as wide. @fig-cars-bands shows both bands over the whole range of speeds.
+
+```{r}
+#| label: fig-cars-bands
+#| fig-cap: "The `cars` data with the least-squares line, the 95% confidence band for the mean response (dashed) and the 95% prediction band for a new observation (dotted)."
+#| fig-width: 6
+#| fig-height: 4
+grid <- data.frame(speed = seq(4, 25, length.out = 200))
+cb <- predict(fit, grid, interval = "confidence")
+pb <- predict(fit, grid, interval = "prediction")
+plot(dist ~ speed, data = cars, pch = 19, col = "grey40",
+     ylim = range(pb, cars$dist),
+     xlab = "Speed (mph)", ylab = "Stopping distance (ft)")
+matlines(grid$speed, cb, lty = c(1, 2, 2), lwd = c(2, 1, 1),
+         col = "steelblue")
+matlines(grid$speed, pb[, 2:3], lty = 3, lwd = 1.5,
+         col = "firebrick")
+legend("topleft", bty = "n",
+       legend = c("Fitted line", "95% CI (mean)", "95% PI (new)"),
+       lty = c(1, 2, 3),
+       col = c("steelblue", "steelblue", "firebrick"))
+```
+
+Notice in @fig-cars-bands that several observations at high speeds lie close to or outside the prediction band, while at low speeds the points sit well inside it. This is the growing spread already noted in @fig-cars, a sign that assumption A2 may fail. Lesson 5 returns to this example.
+
+The computing environment used to produce these results:
+
+```{r}
+#| label: session-info
+print(sessionInfo(), locale = FALSE)
+```
+
+## Interactive app {#sec-app}
+
+The app *Fit, intervals and sampling variability* simulates data from the model in @eq-model with a true line that you choose. Because the truth is known, you can see how the estimates and intervals behave over repeated samples, which no single real dataset can show. The $x$ values are drawn once for each seed and then held fixed; the buttons redraw only the errors, exactly as in the fixed-$x$ model of @sec-model.
+
+::: {.content-visible when-format="html"}
+```{=html}
+<iframe src="../../site-apps/01-simple-regression/" width="100%"
+        height="760" style="border: 1px solid #dee2e6;"
+        title="Interactive app: fit, intervals and sampling variability"
+        loading="lazy"></iframe>
+```
+
+[Open the app in a new tab](https://ammar-homaida-statistics.github.io/applied-regression-lessons/site-apps/01-simple-regression/){target="_blank"}. The app runs entirely in your browser; the first start takes 10–30 seconds.
+:::
+
+::: {.content-visible when-format="pdf"}
+The app runs in a web browser at
+
+<https://ammar-homaida-statistics.github.io/applied-regression-lessons/site-apps/01-simple-regression/>
+
+<!-- Screenshot and QR code are added when the app is finished (Lesson 1 pilot). -->
+:::
+
+**What to try.**
+
+- **Increase $n$.** The confidence band for the mean narrows towards the fitted line, but the prediction band settles at a half-width of about $1.96\,\sigma$ (@sec-prediction).
+- **Move $x_0$ away from the centre of the $x$ values.** Both intervals widen.
+- **Increase $\sigma$.** All bands widen and $R^2$ falls, but the fitted line still scatters around the true line without systematic error (@sec-properties).
+- **Click "New sample" several times.** The fitted line moves around the true line; this movement is the sampling variability measured by $\operatorname{se}(\hat\beta_1)$.
+- **Click "Repeat 200 samples".** The app reports the share of the 200 confidence intervals for $\beta_1$ that contain the true $\beta_1$. It should be close to the nominal level, give or take about 1.5 percentage points of Monte Carlo error at 95%.
+
+**Reproducing the app's default view.** With its default settings the app shows exactly the data and numbers produced by the code below, so you can check every number on the screen.
+
+```{r}
+#| label: app-defaults
+set.seed(2026)                    # app default seed
+n_app  <- 50                      # sample size
+beta0  <- 2                       # true intercept
+beta1  <- 1                       # true slope
+sigma  <- 2                       # error standard deviation
+x0_app <- 8                       # point for the intervals
+
+x_app <- runif(n_app, 0, 10)      # drawn once, then held fixed
+y_app <- beta0 + beta1 * x_app + rnorm(n_app, 0, sigma)
+
+fit_app <- lm(y_app ~ x_app)
+new_app <- data.frame(x_app = x0_app)
+round(coef(fit_app), 4)
+ci_app <- predict(fit_app, new_app, interval = "confidence")
+pi_app <- predict(fit_app, new_app, interval = "prediction")
+round(rbind(confidence = ci_app[1, ],
+            prediction = pi_app[1, ]), 4)
+```
+
+```{r}
+#| label: app-defaults-check
+#| include: false
+# Hidden check: the course function used by the app generates the same data.
+set.seed(2026)
+x_chk <- runif(50, 0, 10)
+y_chk <- slr_simulate_y(x_chk, beta0 = 2, beta1 = 1, sigma = 2)
+stopifnot(identical(x_chk, x_app), identical(y_chk, y_app))
+```
+
+## Key formulas {#sec-key-formulas}
+
+::: {.callout-tip}
+## Key formulas: simple linear regression
+
+**Model.** $Y_i = \beta_0 + \beta_1 x_i + \varepsilon_i$, with $\operatorname{E}(\varepsilon_i) = 0$, $\operatorname{Var}(\varepsilon_i) = \sigma^2$, errors uncorrelated (normal for exact inference).
+
+**Estimates.** $S_{xx} = \sum (x_i - \bar x)^2$, $S_{xy} = \sum (x_i - \bar x)(y_i - \bar y)$,
+$$\hat\beta_1 = \frac{S_{xy}}{S_{xx}}, \qquad \hat\beta_0 = \bar y - \hat\beta_1 \bar x .$$
+
+**Properties.** $\operatorname{E}(\hat\beta_j) = \beta_j$, $\operatorname{Var}(\hat\beta_1) = \sigma^2/S_{xx}$, $\operatorname{Var}(\hat\beta_0) = \sigma^2(1/n + \bar x^2/S_{xx})$, $\operatorname{Cov}(\hat\beta_0, \hat\beta_1) = -\bar x \sigma^2 / S_{xx}$.
+
+**Error variance.** $s^2 = \mathrm{SSE}/(n-2)$, $\operatorname{E}(s^2) = \sigma^2$.
+
+**Fit.** $\mathrm{SST} = \mathrm{SSR} + \mathrm{SSE}$, $R^2 = \mathrm{SSR}/\mathrm{SST} = r^2$.
+
+**Slope inference.** $T = (\hat\beta_1 - \beta_1)/(s/\sqrt{S_{xx}}) \sim t_{n-2}$; CI: $\hat\beta_1 \pm t_{n-2,\,1-\alpha/2}\, s/\sqrt{S_{xx}}$.
+
+**At $x_0$** (with $\hat y_0 = \hat\beta_0 + \hat\beta_1 x_0$ and $h_0 = 1/n + (x_0 - \bar x)^2/S_{xx}$):
+$$\text{CI for the mean: } \hat y_0 \pm t_{n-2,\,1-\alpha/2}\, s\sqrt{h_0}, \qquad
+\text{PI for a new } Y_0\text{: } \hat y_0 \pm t_{n-2,\,1-\alpha/2}\, s\sqrt{1 + h_0} .$$
+:::
+
+## Glossary {#sec-glossary}
+
+<!-- PDF only: \textar{} sets a short Arabic term right-to-left in Amiri.
+     Raw LaTeX blocks are dropped from the HTML output. -->
+```{=latex}
+\newfontfamily\arabicfont[Script=Arabic,Renderer=HarfBuzz]{Amiri}
+\providecommand{\textar}[1]{{\arabicfont\textdir TRT #1}}
+```
+
+```{r}
+#| label: tbl-glossary
+#| tbl-cap: "Terms introduced in Lesson 1, in English, Arabic and Turkish."
+#| echo: false
+g <- read.csv("../../shared/glossary.csv", fileEncoding = "UTF-8",
+              stringsAsFactors = FALSE)
+g <- g[g$lesson == 1, c("term_en", "term_ar", "term_tr")]
+if (knitr::is_latex_output()) {
+  g$term_ar <- sprintf("\\textar{%s}", g$term_ar)   # RTL in the PDF
+}
+names(g) <- c("English", "Arabic", "Turkish")
+knitr::kable(g, row.names = FALSE, escape = FALSE)
+```
+
+## References {#sec-references}
+
+- Anscombe, F. J. (1973). Graphs in statistical analysis. *The American Statistician*, 27(1), 17–21. <https://doi.org/10.1080/00031305.1973.10478966>
+- Ezekiel, M. (1930). *Methods of Correlation Analysis*. Wiley. (Original source of the `cars` data, as cited in R's help page `?cars`.)
+- Montgomery, D. C., Peck, E. A., & Vining, G. G. (2021). *Introduction to Linear Regression Analysis* (6th ed.). Wiley.
+- R Core Team (2025). *R: A Language and Environment for Statistical Computing*. R Foundation for Statistical Computing, Vienna, Austria. <https://www.R-project.org/>
+- Weisberg, S. (2014). *Applied Linear Regression* (4th ed.). Wiley.

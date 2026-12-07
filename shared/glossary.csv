@@ -1,1 +1,21 @@
 lesson,term_en,term_ar,term_tr,notes
+1,regression analysis,تحليل الانحدار,regresyon analizi,TR to be checked by a native colleague
+1,simple linear regression,الانحدار الخطي البسيط,basit doğrusal regresyon,
+1,response variable,متغير الاستجابة,yanıt değişkeni,also: bağımlı değişken
+1,explanatory variable,المتغير التفسيري,açıklayıcı değişken,also: bağımsız değişken
+1,intercept,الحد الثابت,sabit terim,
+1,slope,الميل,eğim,
+1,least squares,المربعات الصغرى,en küçük kareler,
+1,normal equations,المعادلات الطبيعية,normal denklemler,
+1,fitted value,القيمة المقدَّرة,tahmin edilen değer,
+1,residual,الباقي,artık,
+1,unbiased estimator,مقدِّر غير متحيز,yansız tahmin edici,also: yansız kestirici
+1,best linear unbiased estimator (BLUE),أفضل مقدِّر خطي غير متحيز,en iyi doğrusal yansız tahmin edici,
+1,standard error,الخطأ المعياري,standart hata,
+1,degrees of freedom,درجات الحرية,serbestlik derecesi,
+1,coefficient of determination,معامل التحديد,belirlilik katsayısı,
+1,homoscedasticity,تجانس التباين,sabit varyans (eş varyanslılık),
+1,heteroscedasticity,عدم تجانس التباين,değişen varyans,
+1,confidence interval,فترة الثقة,güven aralığı,
+1,prediction interval,فترة التنبؤ,öngörü aralığı,also: tahmin aralığı
+1,extrapolation,الاستكمال الخارجي,ekstrapolasyon,

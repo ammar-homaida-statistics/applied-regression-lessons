@@ -18,4 +18,6 @@ A bilingual course (English / Arabic), from simple linear regression to ridge, L
 :::
 :::
 
+**Author:** [Ammar Homaida, PhD (Statistics)](en/about.qmd) · [عمار حميضه، دكتوراه في الإحصاء](ar/about.qmd)
+
 *Under construction.* Text: CC BY-SA 4.0 · Code: MIT.
