@@ -19,6 +19,18 @@ All code is base R and runs top to bottom in a fresh R session. Every result is 
 
 ## Exercise 1
 
+::: {.callout-note appearance="simple" icon=false}
+**Exercise 1 (two identities behind $s^2$).** Section 4 used two results without proof.
+
+(a) Show that $\mathrm{SSE} = S_{yy} - \hat\beta_1^2 S_{xx}$. *Hint:* write $e_i = (y_i - \bar y) - \hat\beta_1 (x_i - \bar x)$.
+
+(b) Under A1–A3, show that $\operatorname{E}(S_{yy}) = (n-1)\sigma^2 + \beta_1^2 S_{xx}$. *Hint:* $Y_i - \bar Y = \beta_1 (x_i - \bar x) + (\varepsilon_i - \bar\varepsilon)$.
+
+(c) Check (a) numerically on the `cars` data, and (b) by simulation.
+:::
+
+**Solution.** `\nopagebreak`{=latex}
+
 **(a)** Since $\hat\beta_0 = \bar y - \hat\beta_1 \bar x$, the residuals are $e_i = y_i - \hat\beta_0 - \hat\beta_1 x_i = (y_i - \bar y) - \hat\beta_1 (x_i - \bar x)$. Squaring and summing,
 
 $$
@@ -66,6 +78,16 @@ The simulated mean differs from the theoretical value by `r round(z, 2)` Monte C
 
 ## Exercise 2
 
+::: {.callout-note appearance="simple" icon=false}
+**Exercise 2 (the $t$ statistic depends only on $r$ and $n$).**
+
+(a) Show that the statistic for $H_0\colon \beta_1 = 0$ can be written as $t = r\sqrt{n-2}\,/\sqrt{1 - r^2}$, where $r$ is the sample correlation. *Hint:* use part (a) of Exercise 1 and Equation 10.
+
+(b) Find the smallest $|r|$ that gives a two-sided $p$-value below 0.05 when $n = 5$ and when $n = 100$. What does the comparison say about the difference between a *statistically significant* slope and a *strong* linear relationship?
+:::
+
+**Solution.** `\nopagebreak`{=latex}
+
 **(a)** With $\hat\beta_1 = S_{xy}/S_{xx}$ and $\operatorname{se}(\hat\beta_1) = s/\sqrt{S_{xx}}$,
 
 $$
@@ -109,6 +131,24 @@ round(c(n5 = r_crit(5), n100 = r_crit(100)), 3)
 With $n = 5$ the correlation must exceed `r round(r_crit(5), 3)` in absolute value for significance at the 5% level; with $n = 100$, `r round(r_crit(100), 3)` is enough, which corresponds to $R^2 =$ `r round(r_crit(100)^2, 3)`. A significant slope therefore need not be a strong relationship: with a large sample, a slope that explains only about `r round(100 * r_crit(100)^2)`% of the variation is already significant. Conversely, a fairly strong relationship in a small sample may not be significant (Exercise 3). The $p$-value answers "is there evidence of a non-zero slope?", not "how strong is the relationship?". For the strength, report $\hat\beta_1$ with its confidence interval, and $R^2$.
 
 ## Exercise 3
+
+::: {.callout-note appearance="simple" icon=false}
+**Exercise 3 (by hand).** Consider the five observations
+
+| $x$ | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| $y$ | 2 | 4 | 5 | 4 | 5 |
+
+(a) With a calculator only, compute $\bar x$, $\bar y$, $S_{xx}$, $S_{xy}$, $\hat\beta_0$ and $\hat\beta_1$, the fitted values and the residuals. Check that the residuals satisfy both constraints in Equation 4.
+
+(b) Compute SSE, $s^2$, $R^2$, $\operatorname{se}(\hat\beta_1)$, the $t$ statistic for $H_0\colon \beta_1 = 0$ and a 95% confidence interval for $\beta_1$, using $t_{3,\,0.975} = 3.182$. Is the slope significantly different from 0 at the 5% level?
+
+(c) $R^2$ looks fairly large, yet the test does not reject $H_0$. Explain why, using Exercise 2.
+
+(d) Check all your results in R.
+:::
+
+**Solution.** `\nopagebreak`{=latex}
 
 **(a)** $\bar x = 3$, $\bar y = 4$. The deviations are $x_i - \bar x = -2, -1, 0, 1, 2$ and $y_i - \bar y = -2, 0, 1, 0, 1$, so $S_{xx} = 4 + 1 + 0 + 1 + 4 = 10$ and $S_{xy} = 4 + 0 + 0 + 0 + 2 = 6$. Hence
 
@@ -162,6 +202,18 @@ The exact quantile is $t_{3,\,0.975} =$ `r round(qt(0.975, 3), 4)`, so the inter
 
 ## Exercise 4
 
+::: {.callout-note appearance="simple" icon=false}
+**Exercise 4 (average weight and height, `women`).** The `women` data supplied with R give the average weight (lb) of American women aged 30–39 at 15 heights (in).
+
+(a) Fit the regression of weight on height. Interpret $\hat\beta_1$ in lb per inch and in kg per cm (1 in = 2.54 cm, 1 lb = 0.45359237 kg).
+
+(b) Does the intercept have a useful meaning here? Explain.
+
+(c) Report $R^2$. Then plot the residuals against height. What pattern do you see, and what does it say about judging a regression by $R^2$ alone (Section 5)?
+:::
+
+**Solution.** `\nopagebreak`{=latex}
+
 ```{r}
 #| label: sol4
 fit_w <- lm(weight ~ height, data = women)
@@ -195,6 +247,18 @@ The residuals are positive at both ends of the height range and negative in the 
 
 ## Exercise 5
 
+::: {.callout-note appearance="simple" icon=false}
+**Exercise 5 (intervals for `women`: what is being predicted?).**
+
+(a) Compute the 95% confidence interval for the mean response and the 95% prediction interval at a height of 66 in, using Equation 13 and Equation 14. Check both with `predict()`.
+
+(b) Read the help page `?women`. Each row is an average over many women. What new quantity does the prediction interval in (a) refer to? Can these data give a prediction interval for the weight of *one* woman who is 66 in tall? Explain.
+
+(c) Using your answer to Exercise 4(c), give one more reason to be cautious about both intervals.
+:::
+
+**Solution.** `\nopagebreak`{=latex}
+
 **(a)**
 
 ```{r}
@@ -227,6 +291,18 @@ At 66 in the fitted value is `r round(y0, 2)` lb. The 95% confidence interval fo
 **(c)** Exercise 4(c) showed that a straight line is the wrong shape for these data. Both intervals assume the line is correct. At 66 in, as at the other middle heights, the observed average lies below the line (residual `r round(e66, 2)` lb): the curvature makes the line overestimate the mean weight in the middle of the range, so the point estimate is biased there. In addition, $s$ mixes random scatter with systematic lack of fit. Neither interval has its stated 95% coverage under these conditions.
 
 ## Exercise 6
+
+::: {.callout-note appearance="simple" icon=false}
+**Exercise 6 (coverage of the slope interval, by simulation).** Take $n = 50$, draw $x_1, \ldots, x_n$ once from $U(0, 10)$ after `set.seed(2026)` and keep them fixed. Let $\beta_0 = 2$ and $\beta_1 = 1$.
+
+(a) With normal errors and $\sigma = 2$, simulate 1000 samples, compute the 95% confidence interval for $\beta_1$ (Equation 12) in each, and record the proportion of intervals that contain $\beta_1$. Is the result consistent with 0.95, given the Monte Carlo standard error $\sqrt{0.95 \times 0.05/1000}$?
+
+(b) Repeat (a) with $\sigma_i = 0.4\,x_i$, so that A2 fails (the average $\sigma_i$ is still close to 2).
+
+(c) In case (b), compute the exact standard deviation of $\hat\beta_1$, $\sqrt{\sum k_i^2 \sigma_i^2}$ (Section 4), and compare it with the average estimated standard error over the 1000 samples. Use the comparison to explain the coverage you found in (b).
+:::
+
+**Solution.** `\nopagebreak`{=latex}
 
 ```{r}
 #| label: sol6
@@ -274,6 +350,18 @@ round(rbind(a = c(res_a, sd_exact = sd_exact_a),
 **(c)** The exact standard deviation of $\hat\beta_1$ in case (b) is `r round(sd_exact_b, 4)`, while the average estimated standard error is only `r round(res_b[["mean_se"]], 4)`, about `r round(100 * (1 - res_b[["mean_se"]] / sd_exact_b))`% too small. The usual formula $s/\sqrt{S_{xx}}$ treats all errors as having one common variance, which $s^2$ estimates by a kind of average of the $\sigma_i^2$. But $\operatorname{Var}(\hat\beta_1) = \sum k_i^2 \sigma_i^2$ gives the most weight to the observations with the largest $(x_i - \bar x)^2$, and here the largest error variances sit at the upper end of the $x$ range. The squared distances $(x_i - \bar x)^2$ and the variances $\sigma_i^2$ are positively correlated (correlation `r round(cor((x - mean(x))^2, (0.4 * x)^2), 2)` in this design). As a result, the standard error underestimates the true variability and the intervals undercover. $\hat\beta_1$ itself remains unbiased; only its standard error is wrong. Remedies such as weighted least squares and heteroscedasticity-consistent standard errors are covered in Lesson 5.
 
 ## Exercise 7
+
+::: {.callout-note appearance="simple" icon=false}
+**Exercise 7 (choosing the $x$ values).** You may take $n = 10$ observations, with $x$ anywhere in $[0, 10]$.
+
+(a) Design A uses 10 equally spaced values from 0 to 10. Design B puts five observations at 0 and five at 10. Compute $\operatorname{Var}(\hat\beta_1)/\sigma^2$ for each design. Which is more precise, and by what factor?
+
+(b) Show that design B maximises $S_{xx}$ among all designs with $n = 10$ and $x_i \in [0, 10]$. *Hint:* for $x \in [0, 10]$, $x^2 \le 10x$.
+
+(c) Why is design B rarely used in practice? Compute $\operatorname{Var}(\hat\beta_1)/\sigma^2$ for the compromise with four observations at 0, two at 5 and four at 10, and compare it with designs A and B.
+:::
+
+**Solution.** `\nopagebreak`{=latex}
 
 **(a)** For design A, $x_i = 10(i-1)/9$, $i = 1, \ldots, 10$, so $\bar x = 5$ and $S_{xx} = (10/9)^2 \sum_{j=0}^{9} (j - 4.5)^2 = (100/81) \times 82.5 \approx 101.85$. For design B, $\bar x = 5$ and every $(x_i - \bar x)^2 = 25$, so $S_{xx} = 250$. Hence $\operatorname{Var}(\hat\beta_1)/\sigma^2 = 1/S_{xx}$ is about 0.00982 for A and 0.004 for B. Design B is about 2.45 times as precise as A.
 
