@@ -1,0 +1,312 @@
+---
+title: "الدرس 1. حلول التمارين"
+author: "عمار حميضه"
+number-sections: false
+format:
+  html: default
+  pdf: default
+---
+
+::: {.content-visible when-format="html"}
+التمارين: [الدرس 1، التمارين](../lessons/01-simple-regression.qmd#sec-exercises).
+:::
+
+::: {.content-visible when-format="pdf"}
+التمارين: الدرس 1، القسم 11، <https://ammar-homaida-statistics.github.io/applied-regression-lessons/ar/lessons/01-simple-regression.html>
+:::
+
+الشيفرة كلها بلغة R الأساسية، وتعمل من أولها إلى آخرها في جلسة R جديدة، وكل نتيجة يُتحقَّق منها بالدالة `stopifnot()`. وأرقام الأقسام والمعادلات تشير إلى الدرس 1.
+
+## التمرين 1
+
+**(أ)** بما أن $\hat\beta_0 = \bar y - \hat\beta_1 \bar x$، فالبواقي هي $e_i = y_i - \hat\beta_0 - \hat\beta_1 x_i = (y_i - \bar y) - \hat\beta_1 (x_i - \bar x)$. وبالتربيع والجمع نجد
+
+$$
+\mathrm{SSE} = \sum e_i^2 = S_{yy} - 2\hat\beta_1 S_{xy} + \hat\beta_1^2 S_{xx}
+= S_{yy} - 2\hat\beta_1^2 S_{xx} + \hat\beta_1^2 S_{xx}
+= S_{yy} - \hat\beta_1^2 S_{xx},
+$$
+
+لأن $S_{xy} = \hat\beta_1 S_{xx}$. ومع $\mathrm{SSR} = \hat\beta_1^2 S_{xx}$ (القسم 5) نحصل على طريق آخر إلى $\mathrm{SST} = \mathrm{SSR} + \mathrm{SSE}$.
+
+**(ب)** بأخذ متوسط $Y_i = \beta_0 + \beta_1 x_i + \varepsilon_i$ نجد $\bar Y = \beta_0 + \beta_1 \bar x + \bar\varepsilon$، ومن ثَمّ $Y_i - \bar Y = \beta_1 (x_i - \bar x) + (\varepsilon_i - \bar\varepsilon)$ و
+
+$$
+S_{yy} = \beta_1^2 S_{xx} + 2\beta_1 \sum (x_i - \bar x)(\varepsilon_i - \bar\varepsilon) + \sum (\varepsilon_i - \bar\varepsilon)^2 .
+$$
+
+توقّع الحد الأوسط يساوي 0 بموجب A1. أما الحد الأخير فهو $\sum (\varepsilon_i - \bar\varepsilon)^2 = \sum \varepsilon_i^2 - n\bar\varepsilon^2$. وبموجب A1–A3 يكون $\operatorname{E}(\varepsilon_i^2) = \sigma^2$ و$\operatorname{E}(\bar\varepsilon^2) = \operatorname{Var}(\bar\varepsilon) = \sigma^2/n$، فتوقّعه $n\sigma^2 - \sigma^2 = (n-1)\sigma^2$. إذن $\operatorname{E}(S_{yy}) = (n-1)\sigma^2 + \beta_1^2 S_{xx}$. ولا حاجة إلى الطبيعية (A4).
+
+**(ج)** الجزء (أ) متطابقة دقيقة، فنتحقق منه حتى خطأ التقريب. ونتحقق من الجزء (ب) بالمحاكاة، مستخدمين سرعات بيانات `cars` قيمًا ثابتة لـ $x$ ومعلَمات حقيقية اختيارية؛ وينبغي أن يقع المتوسط المحاكى لـ $S_{yy}$ ضمن بضعة أخطاء معيارية لمونت كارلو من القيمة النظرية.
+
+```{r}
+#| label: sol1
+x <- cars$speed; y <- cars$dist; n <- length(x)
+Sxx <- sum((x - mean(x))^2)
+Syy <- sum((y - mean(y))^2)
+b1 <- coef(lm(y ~ x))[[2]]
+SSE <- sum(resid(lm(y ~ x))^2)
+stopifnot(isTRUE(all.equal(SSE, Syy - b1^2 * Sxx)))   # part (a)
+
+# Part (b): x fixed, beta0 = -17, beta1 = 4, sigma = 15
+set.seed(2026)
+R <- 10000
+Syy_sim <- replicate(R, {
+  ysim <- -17 + 4 * x + rnorm(n, sd = 15)
+  sum((ysim - mean(ysim))^2)
+})
+theory <- (n - 1) * 15^2 + 4^2 * Sxx
+mc_se <- sd(Syy_sim) / sqrt(R)
+z <- (mean(Syy_sim) - theory) / mc_se
+stopifnot(abs(z) < 4)
+c(simulated = mean(Syy_sim), theory = theory, z = z)
+```
+
+يختلف المتوسط المحاكى عن القيمة النظرية بمقدار `r round(z, 2)` من الأخطاء المعيارية لمونت كارلو، وهذا متسق مع الجزء (ب).
+
+## التمرين 2
+
+**(أ)** لمّا كان $\hat\beta_1 = S_{xy}/S_{xx}$ و$\operatorname{se}(\hat\beta_1) = s/\sqrt{S_{xx}}$، فإن
+
+$$
+t = \frac{\hat\beta_1}{s/\sqrt{S_{xx}}} = \frac{S_{xy}}{s\sqrt{S_{xx}}} .
+$$
+
+ومن التمرين 1(أ) والمعادلة 10 نجد $\mathrm{SSE} = S_{yy} - S_{xy}^2/S_{xx} = S_{yy}(1 - r^2)$، ومن ثَمّ $s = \sqrt{S_{yy}(1-r^2)/(n-2)}$. وبالتعويض
+
+$$
+t = \frac{S_{xy}}{\sqrt{S_{xx}S_{yy}}} \cdot \frac{\sqrt{n-2}}{\sqrt{1-r^2}} = \frac{r\sqrt{n-2}}{\sqrt{1-r^2}} .
+$$
+
+فاختبار $H_0\colon \beta_1 = 0$ هو نفسه الاختبار المعتاد لانعدام الارتباط: ولا يعتمد على البيانات إلا من خلال $r$ و$n$.
+
+**(ب)** بحلّ $t^2 = r^2(n-2)/(1-r^2)$ بالنسبة إلى $r^2$ نجد $r^2 = t^2/(n - 2 + t^2)$. وتكون القيمة الاحتمالية أقل من 0.05 تمامًا عندما $|t| > t_{n-2,\,0.975}$، أي عندما
+
+$$
+|r| > r^{*} = \frac{t_{n-2,\,0.975}}{\sqrt{n - 2 + t_{n-2,\,0.975}^2}} ,
+$$
+
+حيث $r^{*}$ القيمة الحرجة لمعامل الارتباط.
+
+```{r}
+#| label: sol2
+fit <- lm(dist ~ speed, data = cars)
+r <- cor(cars$speed, cars$dist); n <- nrow(cars)
+t_r <- r * sqrt(n - 2) / sqrt(1 - r^2)
+stopifnot(isTRUE(all.equal(t_r,
+                 summary(fit)$coefficients["speed", "t value"])))
+
+r_crit <- function(n) {
+  q <- qt(0.975, df = n - 2)
+  q / sqrt(n - 2 + q^2)
+}
+# at |r| = r_crit the two-sided p-value is exactly 0.05
+for (m in c(5, 100)) {
+  tc <- r_crit(m) * sqrt(m - 2) / sqrt(1 - r_crit(m)^2)
+  stopifnot(isTRUE(all.equal(2 * pt(-tc, df = m - 2), 0.05)))
+}
+round(c(n5 = r_crit(5), n100 = r_crit(100)), 3)
+```
+
+عندما $n = 5$ يجب أن تتجاوز القيمة المطلقة لمعامل الارتباط `r round(r_crit(5), 3)` كي يكون دالًّا عند مستوى 5%؛ أما عندما $n = 100$ فتكفي `r round(r_crit(100), 3)`، وهذا يقابل $R^2 = `r round(r_crit(100)^2, 3)`$. فالميل الدالّ إحصائيًا لا يعني بالضرورة علاقة قوية: ففي عينة كبيرة يكون ميلٌ لا يفسّر إلا نحو `r round(100 * r_crit(100)^2)`% من التغير دالًّا بالفعل. وفي المقابل، قد لا تكون علاقة قوية نسبيًا دالّةً في عينة صغيرة (التمرين 3). فالقيمة الاحتمالية تجيب عن السؤال «هل يوجد دليل على ميل غير صفري؟»، لا عن السؤال «ما قوة العلاقة؟». ولبيان القوة، اذكر $\hat\beta_1$ مع فترة ثقته، و$R^2$.
+
+## التمرين 3
+
+**(أ)** $\bar x = 3$ و$\bar y = 4$. والانحرافات هي $x_i - \bar x = -2, -1, 0, 1, 2$ و$y_i - \bar y = -2, 0, 1, 0, 1$، ومن ثَمّ $S_{xx} = 4 + 1 + 0 + 1 + 4 = 10$ و$S_{xy} = 4 + 0 + 0 + 0 + 2 = 6$. إذن
+
+$$
+\hat\beta_1 = 6/10 = 0.6, \qquad \hat\beta_0 = 4 - 0.6 \times 3 = 2.2 .
+$$
+
+| $x_i$ | $y_i$ | $\hat y_i = 2.2 + 0.6x_i$ | $e_i$ | $x_i e_i$ |
+|---|---|---|---|---|
+| $1$ | $2$ | $2.8$ | $-0.8$ | $-0.8$ |
+| $2$ | $4$ | $3.4$ | $0.6$ | $1.2$ |
+| $3$ | $5$ | $4.0$ | $1.0$ | $3.0$ |
+| $4$ | $4$ | $4.6$ | $-0.6$ | $-2.4$ |
+| $5$ | $5$ | $5.2$ | $-0.2$ | $-1.0$ |
+| **المجموع** | | | $\mathbf{0}$ | $\mathbf{0}$ |
+
+القيدان في المعادلة 4، $\sum e_i = 0$ و$\sum x_i e_i = 0$، متحققان كلاهما.
+
+**(ب)** $\mathrm{SSE} = 0.64 + 0.36 + 1 + 0.36 + 0.04 = 2.4$ و$s^2 = 2.4/3 = 0.8$. و$\mathrm{SST} = S_{yy} = 4 + 0 + 1 + 0 + 1 = 6$، ومن ثَمّ $R^2 = 1 - 2.4/6 = 0.6$؛ وللتحقق: $\mathrm{SSR} = \hat\beta_1^2 S_{xx} = 3.6$. ثم $\operatorname{se}(\hat\beta_1) = \sqrt{0.8/10} = \sqrt{0.08} \approx 0.2828$، فتكون $t = 0.6/0.2828 \approx 2.121$ بثلاث درجات حرية. وفترة الثقة 95% هي
+
+$$
+0.6 \pm 3.182 \times 0.2828 = 0.6 \pm 0.900 = (-0.300,\; 1.500).
+$$
+
+وبما أن $|t| = 2.121 < 3.182$ (أو على نحو مكافئ: الفترة تحتوي على 0)، فلا تُرفض $H_0\colon \beta_1 = 0$ عند مستوى 5%.
+
+**(ج)** هنا $r = \sqrt{0.6} \approx 0.775$، وهي أقل من القيمة الحرجة 0.878 عندما $n = 5$ التي وجدناها في التمرين 2. ومع $n - 2 = 3$ درجات حرية فقط، يكون $s^2$ تقديرًا غير دقيق إلى حد كبير لـ $\sigma^2$، و$t_{3,\,0.975} = 3.182$ أكبر بكثير من 1.96. فقيمة متوسطة لـ $R^2$ في عينة صغيرة جدًا دليلٌ ضعيف.
+
+**(د)**
+
+```{r}
+#| label: sol3
+x <- 1:5; y <- c(2, 4, 5, 4, 5)
+fit <- lm(y ~ x)
+stopifnot(isTRUE(all.equal(unname(coef(fit)), c(2.2, 0.6))),
+          isTRUE(all.equal(unname(resid(fit)),
+                           c(-0.8, 0.6, 1.0, -0.6, -0.2))),
+          isTRUE(all.equal(sum(resid(fit)^2), 2.4)),
+          isTRUE(all.equal(summary(fit)$sigma^2, 0.8)),
+          isTRUE(all.equal(summary(fit)$r.squared, 0.6)))
+ct <- summary(fit)$coefficients
+stopifnot(isTRUE(all.equal(ct["x", "Std. Error"], sqrt(0.08))),
+          isTRUE(all.equal(ct["x", "t value"], 0.6 / sqrt(0.08))))
+ci <- confint(fit)["x", ]
+stopifnot(isTRUE(all.equal(unname(ci),
+                 0.6 + c(-1, 1) * qt(0.975, 3) * sqrt(0.08))))
+round(c(ct["x", ], ci), 3)
+```
+
+القيمة الدقيقة للمئين هي $t_{3,\,0.975} = `r round(qt(0.975, 3), 4)`$، فتكون الفترة $(`r sprintf("%.3f", ci[1])`,\ `r sprintf("%.3f", ci[2])`)$، والقيمة الاحتمالية ذات الطرفين `r round(ct["x", 4], 3)`.
+
+## التمرين 4
+
+```{r}
+#| label: sol4
+fit_w <- lm(weight ~ height, data = women)
+b <- coef(fit_w)
+x <- women$height; y <- women$weight
+b1 <- sum((x - mean(x)) * (y - mean(y))) / sum((x - mean(x))^2)
+b0 <- mean(y) - b1 * mean(x)
+stopifnot(isTRUE(all.equal(unname(b), c(b0, b1))))
+kg_per_cm <- b1 * 0.45359237 / 2.54
+R2 <- summary(fit_w)$r.squared
+round(c(b0 = b0, b1 = b1, kg_per_cm = kg_per_cm, R2 = R2), 4)
+```
+
+**(أ)** الخط المقدَّر هو $\hat y = `r round(b0, 2)` + `r round(b1, 2)`\,x$، حيث $y$ متوسط الوزن (بالرطل) و$x$ الطول (بالبوصة). وفي مجموعات الطول هذه، ترتبط كل زيادة قدرها بوصة واحدة في الطول بزيادة تقارب `r round(b1, 2)` رطلًا في متوسط الوزن، أي نحو `r round(kg_per_cm, 3)` كغ لكل سنتيمتر.
+
+**(ب)** لا. فالحد الثابت، $\hat\beta_0 = `r round(b0, 1)`$ رطلًا، هو قيمة الخط عند طول 0 بوصة، وهي بعيدة جدًا عن المدى المشاهَد (58–72 بوصة)، والوزن السالب مستحيل. ولا وظيفة له إلا تثبيت موضع الخط داخل مدى البيانات (القسم 2).
+
+**(ج)** $R^2 = `r round(R2, 4)`$: فالخط يفسّر أكثر من 99% من التغير في متوسط الوزن. ومع ذلك يُظهر رسم البواقي نمطًا واضحًا على شكل حرف U.
+
+```{r}
+#| label: fig-sol4-resid
+#| fig-cap: "البواقي مقابل الطول في انحدار متوسط الوزن على الطول (بيانات `women`)."
+#| fig-width: 6
+#| fig-height: 4
+plot(women$height, resid(fit_w), pch = 19, col = "grey40",
+     xlab = "Height (in)", ylab = "Residual (lb)")
+abline(h = 0, lty = 2)
+```
+
+البواقي موجبة عند طرفي مدى الطول وسالبة في وسطه، فمتوسط الوزن يزداد مع الطول أسرع من الازدياد الخطي: فالخط المستقيم مخطئ على نحو منتظم، مع أن $R^2$ قريبة من 1. وحدٌّ تربيعي في الطول، أو تحويلٌ للمتغير، يصف هذه البيانات على نحو أفضل؛ وهذه النماذج موضوع دروس لاحقة. وكما في رباعية أنسكومب (القسم 5)، لا تُثبت قيمة مرتفعة جدًا لـ $R^2$ أن النموذج ملائم. ارسم البواقي دائمًا.
+
+## التمرين 5
+
+**(أ)**
+
+```{r}
+#| label: sol5
+x <- women$height; y <- women$weight; n <- length(x)
+fit_w <- lm(weight ~ height, data = women)
+b <- unname(coef(fit_w))
+s <- summary(fit_w)$sigma
+Sxx <- sum((x - mean(x))^2)
+x0 <- 66
+y0 <- b[1] + b[2] * x0
+h0 <- 1 / n + (x0 - mean(x))^2 / Sxx
+q <- qt(0.975, df = n - 2)
+ci0 <- y0 + c(-1, 1) * q * s * sqrt(h0)        # Equation 13
+pi0 <- y0 + c(-1, 1) * q * s * sqrt(1 + h0)    # Equation 14
+new <- data.frame(height = x0)
+p_ci <- predict(fit_w, new, interval = "confidence")
+p_pi <- predict(fit_w, new, interval = "prediction")
+stopifnot(isTRUE(all.equal(unname(p_ci[1, ]), c(y0, ci0))),
+          isTRUE(all.equal(unname(p_pi[1, ]), c(y0, pi0))))
+e66 <- resid(fit_w)[x == x0]     # used in part (c)
+stopifnot(e66 < 0)
+round(rbind(confidence = p_ci[1, ], prediction = p_pi[1, ]), 2)
+```
+
+عند طول 66 بوصة تبلغ القيمة المقدَّرة `r round(y0, 2)` رطلًا. وفترة الثقة 95% للاستجابة المتوسطة هي (`r round(ci0[1], 2)`، `r round(ci0[2], 2)`) رطلًا، وفترة التنبؤ 95% هي (`r round(pi0[1], 2)`، `r round(pi0[2], 2)`) رطلًا.
+
+**(ب)** كل استجابة في بيانات `women` هي *متوسط* وزن. ولذلك يكون $\varepsilon_i$ في النموذج انحرافَ متوسطِ مجموعةِ طولٍ عن الخط، ويقيس $s = `r round(s, 2)`$ رطلًا مقدار تبعثر هذه المتوسطات حول الخط. وتشير فترة التنبؤ في (أ) إلى *متوسط* وزن جديد عند 66 بوصة، يُحسب بالطريقة نفسها التي حُسبت بها البيانات. ولا تقول شيئًا عن امرأة واحدة: فالنساء اللواتي لهن الطول نفسه يختلفن في الوزن بأكثر بكثير من `r round(s, 1)` رطلًا المشاهَدة هنا، وقد أزال حسابُ المتوسط هذا التباينَ بين الأفراد تحديدًا. ففترة التنبؤ لفرد واحد تحتاج إلى بيانات عن أفراد. واستخلاص نتائج عن الأفراد من متوسطات المجموعات خطأ معروف، كما أن الانحدار على المتوسطات يعطي عادةً قيمةً لـ $R^2$ أعلى بكثير من الانحدار نفسه على بيانات الأفراد.
+
+**(ج)** بيّن التمرين 4(ج) أن الخط المستقيم ليس الشكل الصحيح لهذه البيانات. والفترتان كلتاهما تفترضان صحة الخط. وعند 66 بوصة، كما عند الأطوال الوسطى الأخرى، يقع المتوسط المشاهَد تحت الخط (الباقي $e = `r round(e66, 2)`$ رطلًا): فالانحناء يجعل الخط يبالغ في تقدير متوسط الوزن في وسط المدى، فيكون التقدير النقطي متحيزًا هناك. يضاف إلى ذلك أن $s$ يخلط التبعثر العشوائي بعدم الملاءمة المنتظم (Lack of Fit). ولا تحقق أيٌّ من الفترتين تغطيتها المعلنة 95% في هذه الظروف.
+
+## التمرين 6
+
+```{r}
+#| label: sol6
+set.seed(2026)
+n <- 50
+x <- runif(n, 0, 10)              # drawn once, then held fixed
+Sxx <- sum((x - mean(x))^2)
+k <- (x - mean(x)) / Sxx          # beta1-hat = sum(k * y)
+q <- qt(0.975, df = n - 2)
+
+coverage <- function(sigma_i, R = 1000) {
+  hit <- logical(R); se <- numeric(R)
+  for (r in 1:R) {
+    y <- 2 + 1 * x + rnorm(n, sd = sigma_i)
+    b1 <- sum(k * y)
+    b0 <- mean(y) - b1 * mean(x)
+    s <- sqrt(sum((y - b0 - b1 * x)^2) / (n - 2))
+    se[r] <- s / sqrt(Sxx)
+    hit[r] <- abs(b1 - 1) <= q * se[r]
+  }
+  c(coverage = mean(hit), mean_se = mean(se))
+}
+res_a <- coverage(rep(2, n))      # (a) constant variance
+res_b <- coverage(0.4 * x)        # (b) sd proportional to x
+mc_se <- sqrt(0.95 * 0.05 / 1000)
+sd_exact_a <- 2 / sqrt(Sxx)
+sd_exact_b <- sqrt(sum(k^2 * (0.4 * x)^2))
+# k = (x - mean(x))/Sxx must reproduce the lm() slope
+y_chk <- 2 + x + rnorm(n)
+stopifnot(isTRUE(all.equal(sum(k * y_chk),
+                           coef(lm(y_chk ~ x))[[2]])))
+# facts stated in the text below
+stopifnot(abs(res_a[["coverage"]] - 0.95) < 2 * mc_se,
+          0.95 - res_b[["coverage"]] > 2 * mc_se,
+          res_b[["mean_se"]] < sd_exact_b,
+          cor((x - mean(x))^2, (0.4 * x)^2) > 0)
+round(rbind(a = c(res_a, sd_exact = sd_exact_a),
+            b = c(res_b, sd_exact = sd_exact_b)), 4)
+```
+
+**(أ)** التغطية هي `r res_a[["coverage"]]`. والخطأ المعياري لمونت كارلو لنسبة قريبة من 0.95 مبنية على 1000 عينة هو `r round(mc_se, 4)`، فالنتائج الواقعة بين نحو `r round(0.95 - 2 * mc_se, 3)` و`r round(0.95 + 2 * mc_se, 3)` متسقة مع المستوى الاسمي. والنتيجة تقع داخل هذا المدى. ومتوسط الخطأ المعياري المقدَّر، `r round(res_a[["mean_se"]], 4)`، قريب من القيمة الدقيقة $\sigma/\sqrt{S_{xx}} = `r round(sd_exact_a, 4)`$.
+
+**(ب)** مع $\sigma_i = 0.4\,x_i$ تنخفض التغطية إلى `r res_b[["coverage"]]`، أي بنحو `r round((0.95 - res_b[["coverage"]]) / mc_se)` من الأخطاء المعيارية لمونت كارلو دون 0.95. ففترات «95%» أقصر مما ينبغي.
+
+**(ج)** الانحراف المعياري الدقيق لـ $\hat\beta_1$ في الحالة (ب) هو `r round(sd_exact_b, 4)`، في حين أن متوسط الخطأ المعياري المقدَّر لا يتجاوز `r round(res_b[["mean_se"]], 4)`، أي أصغر بنحو `r round(100 * (1 - res_b[["mean_se"]] / sd_exact_b))`%. فالصيغة المعتادة $s/\sqrt{S_{xx}}$ تعامل الأخطاء كلها على أن لها تباينًا مشتركًا واحدًا، يقدّره $s^2$ بنوع من المتوسط لقيم $\sigma_i^2$. لكن $\operatorname{Var}(\hat\beta_1) = \sum k_i^2 \sigma_i^2$ تعطي الوزن الأكبر للمشاهدات ذات أكبر قيم $(x_i - \bar x)^2$، وهنا تقع أكبر تباينات الأخطاء عند الطرف الأعلى من مدى $x$. فالمسافات المربعة $(x_i - \bar x)^2$ والتباينات $\sigma_i^2$ مرتبطة ارتباطًا موجبًا (معامل الارتباط `r round(cor((x - mean(x))^2, (0.4 * x)^2), 2)` في هذا التصميم). ونتيجة لذلك يقلّل الخطأ المعياري من التباين الحقيقي، فتقلّ تغطية الفترات عن المستوى الاسمي. ويبقى $\hat\beta_1$ نفسه غير متحيز؛ والخطأ في خطئه المعياري فقط. أما العلاجات، مثل المربعات الصغرى الموزونة (Weighted Least Squares) والأخطاء المعيارية المتسقة مع عدم تجانس التباين (Heteroscedasticity-Consistent Standard Errors)، فموضوع الدرس 5.
+
+## التمرين 7
+
+**(أ)** في التصميم A يكون $x_i = 10(i-1)/9$، $i = 1, \ldots, 10$، فيكون $\bar x = 5$ و$S_{xx} = (10/9)^2 \sum_{j=0}^{9} (j - 4.5)^2 = (100/81) \times 82.5 \approx 101.85$. وفي التصميم B يكون $\bar x = 5$ وكل $(x_i - \bar x)^2 = 25$، فيكون $S_{xx} = 250$. إذن $\operatorname{Var}(\hat\beta_1)/\sigma^2 = 1/S_{xx}$ تساوي نحو 0.00982 للتصميم A و0.004 للتصميم B. فالتصميم B أدق من A بنحو 2.45 مرة.
+
+**(ب)** عندما $x_i \in [0, 10]$ يكون $x_i^2 \le 10x_i$، ولا تتحقق المساواة إلا عندما $x_i \in \{0, 10\}$. إذن
+
+$$
+S_{xx} = \sum x_i^2 - n\bar x^2 \le 10\sum x_i - n\bar x^2 = n\bar x\,(10 - \bar x) \le n \times 25 = 250,
+$$
+
+لأن $\bar x(10 - \bar x)$ تبلغ قيمتها العظمى عند $\bar x = 5$. وتتحقق المساواة في المتباينتين كلتيهما تمامًا عندما تكون كل $x_i$ مساوية لـ 0 أو 10 مع $\bar x = 5$، أي في التصميم B.
+
+**(ج)** لا يكون التصميم B أمثل إلا إذا كان نموذج الخط المستقيم معروف الصحة. فمع مشاهدات عند قيمتين فقط لـ $x$ لا يظهر أي انحناء: فالخط يمر دائمًا بمتوسطي المجموعتين، فلا تستطيع البيانات أن تكشف أن العلاقة غير خطية (قارن بالتمرين 4). كما أن التصميم B لا يعطي أي معلومات عن التباين عند قيم $x$ الوسطى. أما التصميم الوسط، بأربع مشاهدات عند 0 واثنتين عند 5 وأربع عند 10، فيعطي $\bar x = 5$ و$S_{xx} = 8 \times 25 = 200$، ومن ثَمّ $\operatorname{Var}(\hat\beta_1)/\sigma^2 = 0.005$. فهو يحتفظ بـ 80% من دقة التصميم B ($200/250$)، ويبقى أدق من التصميم A بنحو الضعف، وتسمح المشاهدتان الوسطيان بفحص تقريبي للخطية.
+
+```{r}
+#| label: sol7
+Sxx_of <- function(x) sum((x - mean(x))^2)
+A <- seq(0, 10, length.out = 10)
+B <- rep(c(0, 10), each = 5)
+C <- c(rep(0, 4), 5, 5, rep(10, 4))
+S <- c(A = Sxx_of(A), B = Sxx_of(B), C = Sxx_of(C))
+stopifnot(isTRUE(all.equal(S[["A"]], 100 / 81 * 82.5)),
+          S[["B"]] == 250, S[["C"]] == 200)
+# no random design in [0, 10] beats design B
+set.seed(2026)
+S_rand <- replicate(10000, Sxx_of(runif(10, 0, 10)))
+stopifnot(max(S_rand) < 250)
+round(rbind(Sxx = S, var_ratio = 1 / S,
+            precision_vs_A = S / S[["A"]]), 4)
+```
+
+```{r}
+#| label: session-info
+sessionInfo()
+```

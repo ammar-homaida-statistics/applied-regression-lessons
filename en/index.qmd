@@ -7,7 +7,7 @@ This course develops linear regression from simple least squares to biased (shri
 
 ## Lessons
 
-1. Simple linear regression: estimation and inference
+1. [Simple linear regression: estimation and inference](lessons/01-simple-regression.qmd) ([solutions](solutions/01-simple-regression.qmd))
 2. Multiple regression in matrix form
 3. Inference and prediction in multiple regression
 4. Categorical predictors, interactions and model selection
@@ -19,7 +19,7 @@ This course develops linear regression from simple least squares to biased (shri
 10. Monte Carlo comparison of estimators
 11. Capstone case study
 
-*Lessons appear here as they are completed.*
+*Lessons are linked here as they are completed.*
 
 ## Licence
 

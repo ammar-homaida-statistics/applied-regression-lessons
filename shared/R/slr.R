@@ -93,3 +93,29 @@ slr_slope_coverage <- function(x, beta0, beta1, sigma, R = 200L, level = 0.95) {
   p <- mean(hit)
   list(coverage = p, mc_se = sqrt(p * (1 - p) / R), R = R, level = level)
 }
+
+# App sample (Lesson 1 app) ----------------------------------------------------
+# Deterministic draw for the app: x and standardised errors z for a given seed.
+#   sample_id = 0: set.seed(seed); x <- runif(n, 0, 10); z <- rnorm(n)
+#   sample_id = k: the (k + 1)-th block of n standard normals after x
+#                  ("New sample" clicked k times); x is unchanged.
+# The response is y = beta0 + beta1 * x + sigma * z (slr_app_y). For
+# sample_id = 0 this is identical to the lesson's base-R recipe
+#   set.seed(seed); x <- runif(n, 0, 10); y <- beta0 + beta1 * x + rnorm(n, 0, sigma)
+# because rnorm(n, 0, sigma) is computed as sigma * (standard normal draw).
+# Keeping z fixed while beta1 or sigma change shows the effect of that change alone.
+# Side effect: resets the global random-number stream (set.seed).
+slr_app_sample <- function(seed, n, sample_id = 0L) {
+  stopifnot(is.numeric(seed), length(seed) == 1L, is.finite(seed),
+            n >= 3, sample_id >= 0)
+  n <- as.integer(n)
+  set.seed(seed)
+  x <- stats::runif(n, 0, 10)
+  z <- stats::rnorm(n * (as.integer(sample_id) + 1L))
+  list(x = x, z = utils::tail(z, n), seed = seed, sample_id = sample_id)
+}
+
+slr_app_y <- function(smp, beta0, beta1, sigma) {
+  stopifnot(sigma >= 0)
+  beta0 + beta1 * smp$x + sigma * smp$z
+}

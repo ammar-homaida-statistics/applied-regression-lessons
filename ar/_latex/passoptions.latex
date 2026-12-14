@@ -22,3 +22,18 @@ $endif$
 \AddToHook{package/babel/after}{\babelprovide[import]{english}}
 \AddToHook{env/Shaded/begin}{\otherlanguage{english}}
 \AddToHook{env/verbatim/begin}{\otherlanguage{english}}
+%
+% Page numbers: set left-to-right in the footer. Without this, a page that
+% ends inside an English (LTR) block (code, output, references) gets its
+% number reversed (12 -> "21"), because the footer inherits the English
+% setting while the page direction is right-to-left. (Lesson 1 pilot, 10 Dec 2026)
+\makeatletter
+\AddToHook{begindocument/before}{%
+  \def\ps@plain{%
+    \let\@mkboth\@gobbletwo
+    \let\@oddhead\@empty
+    \let\@evenhead\@empty
+    \def\@oddfoot{\hfil\hbox{\textdir TLT\thepage}\hfil}%
+    \let\@evenfoot\@oddfoot}%
+  \pagestyle{plain}}
+\makeatother

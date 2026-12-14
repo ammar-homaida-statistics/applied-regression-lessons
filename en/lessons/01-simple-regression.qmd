@@ -472,7 +472,7 @@ print(sessionInfo(), locale = FALSE)
 
 ## Interactive app {#sec-app}
 
-The app *Fit, intervals and sampling variability* simulates data from the model in @eq-model with a true line that you choose. Because the truth is known, you can see how the estimates and intervals behave over repeated samples, which no single real dataset can show. The $x$ values are drawn once for each seed and then held fixed; the buttons redraw only the errors, exactly as in the fixed-$x$ model of @sec-model.
+The app *Fit, intervals and sampling variability* simulates data from the model in @eq-model with a true line that you choose. Because the truth is known, you can see how the estimates and intervals behave over repeated samples, which no single real dataset can show. The $x$ values are drawn once for each seed and then held fixed; the buttons redraw only the errors, exactly as in the fixed-$x$ model of @sec-model. Moving the sliders for $\beta_1$ and $\sigma$ keeps the same standardised errors, so you see the effect of the change alone; only "New sample" draws new errors.
 
 ::: {.content-visible when-format="html"}
 ```{=html}
@@ -486,17 +486,26 @@ The app *Fit, intervals and sampling variability* simulates data from the model 
 :::
 
 ::: {.content-visible when-format="pdf"}
-The app runs in a web browser at
+![The app with its default settings (seed 2026, $n = 50$, $\beta_1 = 1$, $\sigma = 2$, $x_0 = 8$, 95%), after one click on "Repeat 200 samples". The estimates and intervals agree with the output of the R code at the end of this section.](../../shared/images/app-01-simple-regression.png){#fig-app width="100%" fig-alt="Screenshot of the Lesson 1 app: controls on the left; scatter plot with fitted line, true line, confidence and prediction bands on the right; tables of estimates and intervals below the plot."}
 
-<https://ammar-homaida-statistics.github.io/applied-regression-lessons/site-apps/01-simple-regression/>
-
-<!-- Screenshot and QR code are added when the app is finished (Lesson 1 pilot). -->
+```{=latex}
+\begin{center}
+\begin{minipage}[c]{0.22\textwidth}
+\includegraphics[width=\linewidth]{../../shared/images/qr-01-simple-regression.png}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.74\textwidth}\raggedright
+The app runs in a web browser, with nothing to install. Scan the QR code with a phone, or open
+\url{https://ammar-homaida-statistics.github.io/applied-regression-lessons/site-apps/01-simple-regression/}.
+The first start takes 10--30 seconds.
+\end{minipage}
+\end{center}
+```
 :::
 
 **What to try.**
 
 - **Increase $n$.** The confidence band for the mean narrows towards the fitted line, but the prediction band settles at a half-width of about $1.96\,\sigma$ (@sec-prediction).
-- **Move $x_0$ away from the centre of the $x$ values.** Both intervals widen.
+- **Move $x_0$ away from the centre of the $x$ values.** Both intervals widen. Beyond the range of the data, $0 \le x \le 10$ (*extrapolation*), they widen further, and they are correct only if the straight line still holds there.
 - **Increase $\sigma$.** All bands widen and $R^2$ falls, but the fitted line still scatters around the true line without systematic error (@sec-properties).
 - **Click "New sample" several times.** The fitted line moves around the true line; this movement is the sampling variability measured by $\operatorname{se}(\hat\beta_1)$.
 - **Click "Repeat 200 samples".** The app reports the share of the 200 confidence intervals for $\beta_1$ that contain the true $\beta_1$. It should be close to the nominal level, give or take about 1.5 percentage points of Monte Carlo error at 95%.
@@ -532,6 +541,10 @@ set.seed(2026)
 x_chk <- runif(50, 0, 10)
 y_chk <- slr_simulate_y(x_chk, beta0 = 2, beta1 = 1, sigma = 2)
 stopifnot(identical(x_chk, x_app), identical(y_chk, y_app))
+# ... and so does the app's own data function (shared/R/slr.R).
+smp_chk <- slr_app_sample(seed = 2026, n = 50, sample_id = 0)
+stopifnot(identical(smp_chk$x, x_app),
+          identical(slr_app_y(smp_chk, 2, 1, 2), y_app))
 ```
 
 ## Key formulas {#sec-key-formulas}
@@ -553,9 +566,85 @@ $$\hat\beta_1 = \frac{S_{xy}}{S_{xx}}, \qquad \hat\beta_0 = \bar y - \hat\beta_1
 **Slope inference.** $T = (\hat\beta_1 - \beta_1)/(s/\sqrt{S_{xx}}) \sim t_{n-2}$; CI: $\hat\beta_1 \pm t_{n-2,\,1-\alpha/2}\, s/\sqrt{S_{xx}}$.
 
 **At $x_0$** (with $\hat y_0 = \hat\beta_0 + \hat\beta_1 x_0$ and $h_0 = 1/n + (x_0 - \bar x)^2/S_{xx}$):
-$$\text{CI for the mean: } \hat y_0 \pm t_{n-2,\,1-\alpha/2}\, s\sqrt{h_0}, \qquad
-\text{PI for a new } Y_0\text{: } \hat y_0 \pm t_{n-2,\,1-\alpha/2}\, s\sqrt{1 + h_0} .$$
+$$
+\begin{aligned}
+\text{CI for the mean:}\quad & \hat y_0 \pm t_{n-2,\,1-\alpha/2}\, s\sqrt{h_0}, \\
+\text{PI for a new } Y_0\text{:}\quad & \hat y_0 \pm t_{n-2,\,1-\alpha/2}\, s\sqrt{1 + h_0} .
+\end{aligned}
+$$
 :::
+
+## Exercises {#sec-exercises}
+
+::: {.content-visible when-format="html"}
+Solutions, with complete R code: [Lesson 1 solutions](../solutions/01-simple-regression.qmd).
+:::
+
+::: {.content-visible when-format="pdf"}
+Solutions, with complete R code: <https://ammar-homaida-statistics.github.io/applied-regression-lessons/en/solutions/01-simple-regression.html>
+:::
+
+Use base R only. Wherever you compute something by hand, check it against `lm()`, `confint()` or `predict()`.
+
+**Exercise 1 (two identities behind $s^2$).** @sec-properties used two results without proof.
+
+(a) Show that $\mathrm{SSE} = S_{yy} - \hat\beta_1^2 S_{xx}$. *Hint:* write $e_i = (y_i - \bar y) - \hat\beta_1 (x_i - \bar x)$.
+
+(b) Under A1–A3, show that $\operatorname{E}(S_{yy}) = (n-1)\sigma^2 + \beta_1^2 S_{xx}$. *Hint:* $Y_i - \bar Y = \beta_1 (x_i - \bar x) + (\varepsilon_i - \bar\varepsilon)$.
+
+(c) Check (a) numerically on the `cars` data, and (b) by simulation.
+
+**Exercise 2 (the $t$ statistic depends only on $r$ and $n$).**
+
+(a) Show that the statistic for $H_0\colon \beta_1 = 0$ can be written as $t = r\sqrt{n-2}\,/\sqrt{1 - r^2}$, where $r$ is the sample correlation. *Hint:* use part (a) of Exercise 1 and @eq-r2-r.
+
+(b) Find the smallest $|r|$ that gives a two-sided $p$-value below 0.05 when $n = 5$ and when $n = 100$. What does the comparison say about the difference between a *statistically significant* slope and a *strong* linear relationship?
+
+**Exercise 3 (by hand).** Consider the five observations
+
+| $x$ | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| $y$ | 2 | 4 | 5 | 4 | 5 |
+
+(a) With a calculator only, compute $\bar x$, $\bar y$, $S_{xx}$, $S_{xy}$, $\hat\beta_0$ and $\hat\beta_1$, the fitted values and the residuals. Check that the residuals satisfy both constraints in @eq-resid-constraints.
+
+(b) Compute SSE, $s^2$, $R^2$, $\operatorname{se}(\hat\beta_1)$, the $t$ statistic for $H_0\colon \beta_1 = 0$ and a 95% confidence interval for $\beta_1$, using $t_{3,\,0.975} = 3.182$. Is the slope significantly different from 0 at the 5% level?
+
+(c) $R^2$ looks fairly large, yet the test does not reject $H_0$. Explain why, using Exercise 2.
+
+(d) Check all your results in R.
+
+**Exercise 4 (average weight and height, `women`).** The `women` data supplied with R give the average weight (lb) of American women aged 30–39 at 15 heights (in).
+
+(a) Fit the regression of weight on height. Interpret $\hat\beta_1$ in lb per inch and in kg per cm (1 in = 2.54 cm, 1 lb = 0.45359237 kg).
+
+(b) Does the intercept have a useful meaning here? Explain.
+
+(c) Report $R^2$. Then plot the residuals against height. What pattern do you see, and what does it say about judging a regression by $R^2$ alone (@sec-fit)?
+
+**Exercise 5 (intervals for `women`: what is being predicted?).**
+
+(a) Compute the 95% confidence interval for the mean response and the 95% prediction interval at a height of 66 in, using @eq-ci-mean and @eq-pi. Check both with `predict()`.
+
+(b) Read the help page `?women`. Each row is an average over many women. What new quantity does the prediction interval in (a) refer to? Can these data give a prediction interval for the weight of *one* woman who is 66 in tall? Explain.
+
+(c) Using your answer to Exercise 4(c), give one more reason to be cautious about both intervals.
+
+**Exercise 6 (coverage of the slope interval, by simulation).** Take $n = 50$, draw $x_1, \ldots, x_n$ once from $U(0, 10)$ after `set.seed(2026)` and keep them fixed. Let $\beta_0 = 2$ and $\beta_1 = 1$.
+
+(a) With normal errors and $\sigma = 2$, simulate 1000 samples, compute the 95% confidence interval for $\beta_1$ (@eq-ci-b1) in each, and record the proportion of intervals that contain $\beta_1$. Is the result consistent with 0.95, given the Monte Carlo standard error $\sqrt{0.95 \times 0.05/1000}$?
+
+(b) Repeat (a) with $\sigma_i = 0.4\,x_i$, so that A2 fails (the average $\sigma_i$ is still close to 2).
+
+(c) In case (b), compute the exact standard deviation of $\hat\beta_1$, $\sqrt{\sum k_i^2 \sigma_i^2}$ (@sec-properties), and compare it with the average estimated standard error over the 1000 samples. Use the comparison to explain the coverage you found in (b).
+
+**Exercise 7 (choosing the $x$ values).** You may take $n = 10$ observations, with $x$ anywhere in $[0, 10]$.
+
+(a) Design A uses 10 equally spaced values from 0 to 10. Design B puts five observations at 0 and five at 10. Compute $\operatorname{Var}(\hat\beta_1)/\sigma^2$ for each design. Which is more precise, and by what factor?
+
+(b) Show that design B maximises $S_{xx}$ among all designs with $n = 10$ and $x_i \in [0, 10]$. *Hint:* for $x \in [0, 10]$, $x^2 \le 10x$.
+
+(c) Why is design B rarely used in practice? Compute $\operatorname{Var}(\hat\beta_1)/\sigma^2$ for the compromise with four observations at 0, two at 5 and four at 10, and compare it with designs A and B.
 
 ## Glossary {#sec-glossary}
 
@@ -577,7 +666,8 @@ if (knitr::is_latex_output()) {
   g$term_ar <- sprintf("\\textar{%s}", g$term_ar)   # RTL in the PDF
 }
 names(g) <- c("English", "Arabic", "Turkish")
-knitr::kable(g, row.names = FALSE, escape = FALSE)
+knitr::kable(g, row.names = FALSE, escape = FALSE,
+             align = c("l", "r", "l"))   # Arabic column right-aligned
 ```
 
 ## References {#sec-references}

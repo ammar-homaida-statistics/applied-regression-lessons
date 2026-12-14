@@ -1,0 +1,310 @@
+---
+title: "Lesson 1. Solutions to the exercises"
+author: "Ammar Homaida"
+number-sections: false
+format:
+  html: default
+  pdf: default
+---
+
+::: {.content-visible when-format="html"}
+Exercises: [Lesson 1, Exercises](../lessons/01-simple-regression.qmd#sec-exercises).
+:::
+
+::: {.content-visible when-format="pdf"}
+Exercises: Lesson 1, Section 11, <https://ammar-homaida-statistics.github.io/applied-regression-lessons/en/lessons/01-simple-regression.html>
+:::
+
+All code is base R and runs top to bottom in a fresh R session. Every result is checked with `stopifnot()`. "Section" and "Equation" numbers refer to Lesson 1.
+
+## Exercise 1
+
+**(a)** Since $\hat\beta_0 = \bar y - \hat\beta_1 \bar x$, the residuals are $e_i = y_i - \hat\beta_0 - \hat\beta_1 x_i = (y_i - \bar y) - \hat\beta_1 (x_i - \bar x)$. Squaring and summing,
+
+$$
+\mathrm{SSE} = \sum e_i^2 = S_{yy} - 2\hat\beta_1 S_{xy} + \hat\beta_1^2 S_{xx}
+= S_{yy} - 2\hat\beta_1^2 S_{xx} + \hat\beta_1^2 S_{xx}
+= S_{yy} - \hat\beta_1^2 S_{xx},
+$$
+
+because $S_{xy} = \hat\beta_1 S_{xx}$. Combined with $\mathrm{SSR} = \hat\beta_1^2 S_{xx}$ (Section 5), this is another route to $\mathrm{SST} = \mathrm{SSR} + \mathrm{SSE}$.
+
+**(b)** Averaging $Y_i = \beta_0 + \beta_1 x_i + \varepsilon_i$ gives $\bar Y = \beta_0 + \beta_1 \bar x + \bar\varepsilon$, so $Y_i - \bar Y = \beta_1 (x_i - \bar x) + (\varepsilon_i - \bar\varepsilon)$ and
+
+$$
+S_{yy} = \beta_1^2 S_{xx} + 2\beta_1 \sum (x_i - \bar x)(\varepsilon_i - \bar\varepsilon) + \sum (\varepsilon_i - \bar\varepsilon)^2 .
+$$
+
+The middle term has expectation 0 by A1. For the last term, $\sum (\varepsilon_i - \bar\varepsilon)^2 = \sum \varepsilon_i^2 - n\bar\varepsilon^2$. By A1–A3, $\operatorname{E}(\varepsilon_i^2) = \sigma^2$ and $\operatorname{E}(\bar\varepsilon^2) = \operatorname{Var}(\bar\varepsilon) = \sigma^2/n$, so its expectation is $n\sigma^2 - \sigma^2 = (n-1)\sigma^2$. Hence $\operatorname{E}(S_{yy}) = (n-1)\sigma^2 + \beta_1^2 S_{xx}$. Normality (A4) is not needed.
+
+**(c)** Part (a) holds exactly, so it is checked to rounding error. Part (b) is checked by simulation, using the `cars` speeds as fixed $x$ values and arbitrary true parameters; the simulated mean of $S_{yy}$ should lie within a few Monte Carlo standard errors of the theoretical value.
+
+```{r}
+#| label: sol1
+x <- cars$speed; y <- cars$dist; n <- length(x)
+Sxx <- sum((x - mean(x))^2)
+Syy <- sum((y - mean(y))^2)
+b1 <- coef(lm(y ~ x))[[2]]
+SSE <- sum(resid(lm(y ~ x))^2)
+stopifnot(isTRUE(all.equal(SSE, Syy - b1^2 * Sxx)))   # part (a)
+
+# Part (b): x fixed, beta0 = -17, beta1 = 4, sigma = 15
+set.seed(2026)
+R <- 10000
+Syy_sim <- replicate(R, {
+  ysim <- -17 + 4 * x + rnorm(n, sd = 15)
+  sum((ysim - mean(ysim))^2)
+})
+theory <- (n - 1) * 15^2 + 4^2 * Sxx
+mc_se <- sd(Syy_sim) / sqrt(R)
+z <- (mean(Syy_sim) - theory) / mc_se
+stopifnot(abs(z) < 4)
+c(simulated = mean(Syy_sim), theory = theory, z = z)
+```
+
+The simulated mean differs from the theoretical value by `r round(z, 2)` Monte Carlo standard errors, which is consistent with part (b).
+
+## Exercise 2
+
+**(a)** With $\hat\beta_1 = S_{xy}/S_{xx}$ and $\operatorname{se}(\hat\beta_1) = s/\sqrt{S_{xx}}$,
+
+$$
+t = \frac{\hat\beta_1}{s/\sqrt{S_{xx}}} = \frac{S_{xy}}{s\sqrt{S_{xx}}} .
+$$
+
+By Exercise 1(a) and Equation 10, $\mathrm{SSE} = S_{yy} - S_{xy}^2/S_{xx} = S_{yy}(1 - r^2)$, so $s = \sqrt{S_{yy}(1-r^2)/(n-2)}$. Substituting,
+
+$$
+t = \frac{S_{xy}}{\sqrt{S_{xx}S_{yy}}} \cdot \frac{\sqrt{n-2}}{\sqrt{1-r^2}} = \frac{r\sqrt{n-2}}{\sqrt{1-r^2}} .
+$$
+
+So the test of $H_0\colon \beta_1 = 0$ is the same as the usual test of zero correlation: it depends on the data only through $r$ and $n$.
+
+**(b)** Solving $t^2 = r^2(n-2)/(1-r^2)$ for $r^2$ gives $r^2 = t^2/(n - 2 + t^2)$. The $p$-value is below 0.05 exactly when $|t| > t_{n-2,\,0.975}$, that is, when
+
+$$
+|r| > r_{\text{crit}} = \frac{t_{n-2,\,0.975}}{\sqrt{n - 2 + t_{n-2,\,0.975}^2}} .
+$$
+
+```{r}
+#| label: sol2
+fit <- lm(dist ~ speed, data = cars)
+r <- cor(cars$speed, cars$dist); n <- nrow(cars)
+t_r <- r * sqrt(n - 2) / sqrt(1 - r^2)
+stopifnot(isTRUE(all.equal(t_r,
+                 summary(fit)$coefficients["speed", "t value"])))
+
+r_crit <- function(n) {
+  q <- qt(0.975, df = n - 2)
+  q / sqrt(n - 2 + q^2)
+}
+# at |r| = r_crit the two-sided p-value is exactly 0.05
+for (m in c(5, 100)) {
+  tc <- r_crit(m) * sqrt(m - 2) / sqrt(1 - r_crit(m)^2)
+  stopifnot(isTRUE(all.equal(2 * pt(-tc, df = m - 2), 0.05)))
+}
+round(c(n5 = r_crit(5), n100 = r_crit(100)), 3)
+```
+
+With $n = 5$ the correlation must exceed `r round(r_crit(5), 3)` in absolute value for significance at the 5% level; with $n = 100$, `r round(r_crit(100), 3)` is enough, which corresponds to $R^2 =$ `r round(r_crit(100)^2, 3)`. A significant slope therefore need not be a strong relationship: with a large sample, a slope that explains only about `r round(100 * r_crit(100)^2)`% of the variation is already significant. Conversely, a fairly strong relationship in a small sample may not be significant (Exercise 3). The $p$-value answers "is there evidence of a non-zero slope?", not "how strong is the relationship?". For the strength, report $\hat\beta_1$ with its confidence interval, and $R^2$.
+
+## Exercise 3
+
+**(a)** $\bar x = 3$, $\bar y = 4$. The deviations are $x_i - \bar x = -2, -1, 0, 1, 2$ and $y_i - \bar y = -2, 0, 1, 0, 1$, so $S_{xx} = 4 + 1 + 0 + 1 + 4 = 10$ and $S_{xy} = 4 + 0 + 0 + 0 + 2 = 6$. Hence
+
+$$
+\hat\beta_1 = 6/10 = 0.6, \qquad \hat\beta_0 = 4 - 0.6 \times 3 = 2.2 .
+$$
+
+| $x_i$ | $y_i$ | $\hat y_i = 2.2 + 0.6x_i$ | $e_i$ | $x_i e_i$ |
+|---|---|---|---|---|
+| 1 | 2 | 2.8 | $-0.8$ | $-0.8$ |
+| 2 | 4 | 3.4 | 0.6 | 1.2 |
+| 3 | 5 | 4.0 | 1.0 | 3.0 |
+| 4 | 4 | 4.6 | $-0.6$ | $-2.4$ |
+| 5 | 5 | 5.2 | $-0.2$ | $-1.0$ |
+| **Sum** | | | **0** | **0** |
+
+Both constraints of Equation 4, $\sum e_i = 0$ and $\sum x_i e_i = 0$, hold.
+
+**(b)** $\mathrm{SSE} = 0.64 + 0.36 + 1 + 0.36 + 0.04 = 2.4$ and $s^2 = 2.4/3 = 0.8$. $\mathrm{SST} = S_{yy} = 4 + 0 + 1 + 0 + 1 = 6$, so $R^2 = 1 - 2.4/6 = 0.6$; as a check, $\mathrm{SSR} = \hat\beta_1^2 S_{xx} = 3.6$. Next, $\operatorname{se}(\hat\beta_1) = \sqrt{0.8/10} = \sqrt{0.08} \approx 0.2828$, so $t = 0.6/0.2828 \approx 2.121$ on 3 degrees of freedom. The 95% confidence interval is
+
+$$
+0.6 \pm 3.182 \times 0.2828 = 0.6 \pm 0.900 = (-0.300,\; 1.500).
+$$
+
+Since $|t| = 2.121 < 3.182$ (equivalently, the interval contains 0), $H_0\colon \beta_1 = 0$ is not rejected at the 5% level.
+
+**(c)** Here $r = \sqrt{0.6} \approx 0.775$, below the critical value 0.878 for $n = 5$ found in Exercise 2. With only $n - 2 = 3$ degrees of freedom, $s^2$ is a very imprecise estimate of $\sigma^2$, and $t_{3,\,0.975} = 3.182$ is much larger than 1.96. A moderate $R^2$ in a very small sample is weak evidence.
+
+**(d)**
+
+```{r}
+#| label: sol3
+x <- 1:5; y <- c(2, 4, 5, 4, 5)
+fit <- lm(y ~ x)
+stopifnot(isTRUE(all.equal(unname(coef(fit)), c(2.2, 0.6))),
+          isTRUE(all.equal(unname(resid(fit)),
+                           c(-0.8, 0.6, 1.0, -0.6, -0.2))),
+          isTRUE(all.equal(sum(resid(fit)^2), 2.4)),
+          isTRUE(all.equal(summary(fit)$sigma^2, 0.8)),
+          isTRUE(all.equal(summary(fit)$r.squared, 0.6)))
+ct <- summary(fit)$coefficients
+stopifnot(isTRUE(all.equal(ct["x", "Std. Error"], sqrt(0.08))),
+          isTRUE(all.equal(ct["x", "t value"], 0.6 / sqrt(0.08))))
+ci <- confint(fit)["x", ]
+stopifnot(isTRUE(all.equal(unname(ci),
+                 0.6 + c(-1, 1) * qt(0.975, 3) * sqrt(0.08))))
+round(c(ct["x", ], ci), 3)
+```
+
+The exact quantile is $t_{3,\,0.975} =$ `r round(qt(0.975, 3), 4)`, so the interval is (`r sprintf("%.3f", ci[1])`, `r sprintf("%.3f", ci[2])`) and the two-sided $p$-value is `r round(ct["x", 4], 3)`.
+
+## Exercise 4
+
+```{r}
+#| label: sol4
+fit_w <- lm(weight ~ height, data = women)
+b <- coef(fit_w)
+x <- women$height; y <- women$weight
+b1 <- sum((x - mean(x)) * (y - mean(y))) / sum((x - mean(x))^2)
+b0 <- mean(y) - b1 * mean(x)
+stopifnot(isTRUE(all.equal(unname(b), c(b0, b1))))
+kg_per_cm <- b1 * 0.45359237 / 2.54
+R2 <- summary(fit_w)$r.squared
+round(c(b0 = b0, b1 = b1, kg_per_cm = kg_per_cm, R2 = R2), 4)
+```
+
+**(a)** The fitted line is $\widehat{\text{weight}} =$ `r round(b0, 2)` $+$ `r round(b1, 2)` $\times$ height. Among these height groups, each additional inch of height is associated with an increase of about `r round(b1, 2)` lb in the average weight, which is about `r round(kg_per_cm, 3)` kg per cm.
+
+**(b)** No. The intercept, `r round(b0, 1)` lb, is the value of the line at a height of 0 in, far outside the observed range (58–72 in), and a negative weight is impossible. It only fixes the position of the line within the range of the data (Section 2).
+
+**(c)** $R^2 =$ `r round(R2, 4)`: the line explains more than 99% of the variation in average weight. Yet the residual plot shows a clear U-shaped pattern.
+
+```{r}
+#| label: fig-sol4-resid
+#| fig-cap: "Residuals against height for the regression of average weight on height (`women` data)."
+#| fig-width: 6
+#| fig-height: 4
+plot(women$height, resid(fit_w), pch = 19, col = "grey40",
+     xlab = "Height (in)", ylab = "Residual (lb)")
+abline(h = 0, lty = 2)
+```
+
+The residuals are positive at both ends of the height range and negative in the middle, so average weight increases faster than linearly with height: the straight line is systematically wrong, even though $R^2$ is close to 1. A quadratic term in height, or a transformation, would describe these data better; such models come in later lessons. As with Anscombe's quartet (Section 5), a very high $R^2$ does not show that the model is adequate. Always plot the residuals.
+
+## Exercise 5
+
+**(a)**
+
+```{r}
+#| label: sol5
+x <- women$height; y <- women$weight; n <- length(x)
+fit_w <- lm(weight ~ height, data = women)
+b <- unname(coef(fit_w))
+s <- summary(fit_w)$sigma
+Sxx <- sum((x - mean(x))^2)
+x0 <- 66
+y0 <- b[1] + b[2] * x0
+h0 <- 1 / n + (x0 - mean(x))^2 / Sxx
+q <- qt(0.975, df = n - 2)
+ci0 <- y0 + c(-1, 1) * q * s * sqrt(h0)        # Equation 13
+pi0 <- y0 + c(-1, 1) * q * s * sqrt(1 + h0)    # Equation 14
+new <- data.frame(height = x0)
+p_ci <- predict(fit_w, new, interval = "confidence")
+p_pi <- predict(fit_w, new, interval = "prediction")
+stopifnot(isTRUE(all.equal(unname(p_ci[1, ]), c(y0, ci0))),
+          isTRUE(all.equal(unname(p_pi[1, ]), c(y0, pi0))))
+e66 <- resid(fit_w)[x == x0]     # used in part (c)
+stopifnot(e66 < 0)
+round(rbind(confidence = p_ci[1, ], prediction = p_pi[1, ]), 2)
+```
+
+At 66 in the fitted value is `r round(y0, 2)` lb. The 95% confidence interval for the mean response is (`r round(ci0[1], 2)`, `r round(ci0[2], 2)`) lb, and the 95% prediction interval is (`r round(pi0[1], 2)`, `r round(pi0[2], 2)`) lb.
+
+**(b)** Each response in `women` is an *average* weight. In the model, therefore, $\varepsilon_i$ is the deviation of a height-group average from the line, and $s =$ `r round(s, 2)` lb measures how much these averages scatter around the line. The prediction interval in (a) refers to a new *average* weight at 66 in, obtained in the same way as the data. It says nothing about one woman: women of the same height differ in weight by far more than the `r round(s, 1)` lb seen here, and the averaging has removed exactly that person-to-person variation. A prediction interval for an individual needs data on individuals. Reading individual-level conclusions into group averages is a well-known error, and a regression on averages also typically gives a much higher $R^2$ than the same regression on individuals.
+
+**(c)** Exercise 4(c) showed that a straight line is the wrong shape for these data. Both intervals assume the line is correct. At 66 in, as at the other middle heights, the observed average lies below the line (residual `r round(e66, 2)` lb): the curvature makes the line overestimate the mean weight in the middle of the range, so the point estimate is biased there. In addition, $s$ mixes random scatter with systematic lack of fit. Neither interval has its stated 95% coverage under these conditions.
+
+## Exercise 6
+
+```{r}
+#| label: sol6
+set.seed(2026)
+n <- 50
+x <- runif(n, 0, 10)              # drawn once, then held fixed
+Sxx <- sum((x - mean(x))^2)
+k <- (x - mean(x)) / Sxx          # beta1-hat = sum(k * y)
+q <- qt(0.975, df = n - 2)
+
+coverage <- function(sigma_i, R = 1000) {
+  hit <- logical(R); se <- numeric(R)
+  for (r in 1:R) {
+    y <- 2 + 1 * x + rnorm(n, sd = sigma_i)
+    b1 <- sum(k * y)
+    b0 <- mean(y) - b1 * mean(x)
+    s <- sqrt(sum((y - b0 - b1 * x)^2) / (n - 2))
+    se[r] <- s / sqrt(Sxx)
+    hit[r] <- abs(b1 - 1) <= q * se[r]
+  }
+  c(coverage = mean(hit), mean_se = mean(se))
+}
+res_a <- coverage(rep(2, n))      # (a) constant variance
+res_b <- coverage(0.4 * x)        # (b) sd proportional to x
+mc_se <- sqrt(0.95 * 0.05 / 1000)
+sd_exact_a <- 2 / sqrt(Sxx)
+sd_exact_b <- sqrt(sum(k^2 * (0.4 * x)^2))
+# k = (x - mean(x))/Sxx must reproduce the lm() slope
+y_chk <- 2 + x + rnorm(n)
+stopifnot(isTRUE(all.equal(sum(k * y_chk),
+                           coef(lm(y_chk ~ x))[[2]])))
+# facts stated in the text below
+stopifnot(abs(res_a[["coverage"]] - 0.95) < 2 * mc_se,
+          0.95 - res_b[["coverage"]] > 2 * mc_se,
+          res_b[["mean_se"]] < sd_exact_b,
+          cor((x - mean(x))^2, (0.4 * x)^2) > 0)
+round(rbind(a = c(res_a, sd_exact = sd_exact_a),
+            b = c(res_b, sd_exact = sd_exact_b)), 4)
+```
+
+**(a)** The coverage is `r res_a[["coverage"]]`. The Monte Carlo standard error of a proportion near 0.95 based on 1000 samples is `r round(mc_se, 4)`, so results between about `r round(0.95 - 2 * mc_se, 3)` and `r round(0.95 + 2 * mc_se, 3)` are consistent with the nominal level. The result lies within this range. The average estimated standard error, `r round(res_a[["mean_se"]], 4)`, is close to the exact value $\sigma/\sqrt{S_{xx}} =$ `r round(sd_exact_a, 4)`.
+
+**(b)** With $\sigma_i = 0.4\,x_i$ the coverage falls to `r res_b[["coverage"]]`, about `r round((0.95 - res_b[["coverage"]]) / mc_se)` Monte Carlo standard errors below 0.95. The "95%" intervals are too short.
+
+**(c)** The exact standard deviation of $\hat\beta_1$ in case (b) is `r round(sd_exact_b, 4)`, while the average estimated standard error is only `r round(res_b[["mean_se"]], 4)`, about `r round(100 * (1 - res_b[["mean_se"]] / sd_exact_b))`% too small. The usual formula $s/\sqrt{S_{xx}}$ treats all errors as having one common variance, which $s^2$ estimates by a kind of average of the $\sigma_i^2$. But $\operatorname{Var}(\hat\beta_1) = \sum k_i^2 \sigma_i^2$ gives the most weight to the observations with the largest $(x_i - \bar x)^2$, and here the largest error variances sit at the upper end of the $x$ range. The squared distances $(x_i - \bar x)^2$ and the variances $\sigma_i^2$ are positively correlated (correlation `r round(cor((x - mean(x))^2, (0.4 * x)^2), 2)` in this design). As a result, the standard error underestimates the true variability and the intervals undercover. $\hat\beta_1$ itself remains unbiased; only its standard error is wrong. Remedies such as weighted least squares and heteroscedasticity-consistent standard errors are covered in Lesson 5.
+
+## Exercise 7
+
+**(a)** For design A, $x_i = 10(i-1)/9$, $i = 1, \ldots, 10$, so $\bar x = 5$ and $S_{xx} = (10/9)^2 \sum_{j=0}^{9} (j - 4.5)^2 = (100/81) \times 82.5 \approx 101.85$. For design B, $\bar x = 5$ and every $(x_i - \bar x)^2 = 25$, so $S_{xx} = 250$. Hence $\operatorname{Var}(\hat\beta_1)/\sigma^2 = 1/S_{xx}$ is about 0.00982 for A and 0.004 for B. Design B is about 2.45 times as precise as A.
+
+**(b)** For $x_i \in [0, 10]$ we have $x_i^2 \le 10x_i$, with equality only when $x_i \in \{0, 10\}$. Therefore
+
+$$
+S_{xx} = \sum x_i^2 - n\bar x^2 \le 10\sum x_i - n\bar x^2 = n\bar x\,(10 - \bar x) \le n \times 25 = 250,
+$$
+
+since $\bar x(10 - \bar x)$ is maximised at $\bar x = 5$. Both inequalities are equalities exactly when every $x_i$ is 0 or 10 and $\bar x = 5$, that is, for design B.
+
+**(c)** Design B is optimal only if the straight-line model is known to be correct. With observations at two $x$ values only, any curvature is invisible: a line always passes through the two group means, so the data cannot reveal that the relationship is non-linear (compare Exercise 4). Design B also gives no information about the variance at intermediate $x$ values. The compromise with four observations at 0, two at 5 and four at 10 has $\bar x = 5$ and $S_{xx} = 8 \times 25 = 200$, so $\operatorname{Var}(\hat\beta_1)/\sigma^2 = 0.005$. It keeps 80% of the precision of design B ($200/250$), remains about twice as precise as design A, and the two middle observations allow a rough check of linearity.
+
+```{r}
+#| label: sol7
+Sxx_of <- function(x) sum((x - mean(x))^2)
+A <- seq(0, 10, length.out = 10)
+B <- rep(c(0, 10), each = 5)
+C <- c(rep(0, 4), 5, 5, rep(10, 4))
+S <- c(A = Sxx_of(A), B = Sxx_of(B), C = Sxx_of(C))
+stopifnot(isTRUE(all.equal(S[["A"]], 100 / 81 * 82.5)),
+          S[["B"]] == 250, S[["C"]] == 200)
+# no random design in [0, 10] beats design B
+set.seed(2026)
+S_rand <- replicate(10000, Sxx_of(runif(10, 0, 10)))
+stopifnot(max(S_rand) < 250)
+round(rbind(Sxx = S, var_ratio = 1 / S,
+            precision_vs_A = S / S[["A"]]), 4)
+```
+
+```{r}
+#| label: session-info
+sessionInfo()
+```

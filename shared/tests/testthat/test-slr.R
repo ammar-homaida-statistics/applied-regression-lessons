@@ -107,3 +107,43 @@ test_that("invalid input is refused", {
   expect_error(slr_fit(c(1, NA, 3), 1:3), "finite")
   expect_error(slr_fit(1:3, 1:4), "same length")
 })
+
+test_that("app sample: default view equals the lesson's base-R recipe", {
+  smp <- slr_app_sample(seed = 2026, n = 50, sample_id = 0)
+  set.seed(2026)
+  x <- runif(50, 0, 10)
+  y <- 2 + 1 * x + rnorm(50, 0, 2)
+  expect_identical(smp$x, x)
+  expect_identical(slr_app_y(smp, beta0 = 2, beta1 = 1, sigma = 2), y)
+  # and the course simulation function gives the same y
+  set.seed(2026)
+  x2 <- runif(50, 0, 10)
+  expect_identical(slr_simulate_y(x2, 2, 1, 2), y)
+})
+
+test_that("app sample: New sample keeps x and redraws z deterministically", {
+  s0 <- slr_app_sample(2026, 50, 0)
+  s1 <- slr_app_sample(2026, 50, 1)
+  s2 <- slr_app_sample(2026, 50, 2)
+  expect_identical(s1$x, s0$x)
+  expect_identical(s2$x, s0$x)
+  expect_false(isTRUE(all.equal(s1$z, s0$z)))
+  expect_identical(slr_app_sample(2026, 50, 1)$z, s1$z)   # reproducible
+  # block structure: z of sample k is the (k + 1)-th block after x
+  set.seed(2026); invisible(runif(50, 0, 10))
+  zz <- rnorm(150)
+  expect_identical(s0$z, zz[1:50])
+  expect_identical(s1$z, zz[51:100])
+  expect_identical(s2$z, zz[101:150])
+})
+
+test_that("app sample: same z, so sigma rescales and beta1 tilts the scatter", {
+  smp <- slr_app_sample(1, 30, 0)
+  y1 <- slr_app_y(smp, 2, 1, 1)
+  y3 <- slr_app_y(smp, 2, 1, 3)
+  expect_equal(y3 - (2 + smp$x), 3 * (y1 - (2 + smp$x)))
+  fa <- slr_fit(smp$x, slr_app_y(smp, 2, 1, 2))
+  fb <- slr_fit(smp$x, slr_app_y(smp, 2, -1, 2))
+  expect_equal(fa$b1 - fb$b1, 2)          # slope shifts by the change in beta1
+  expect_equal(fa$s, fb$s)                # residuals unchanged
+})

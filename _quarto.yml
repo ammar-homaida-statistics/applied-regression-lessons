@@ -38,13 +38,15 @@ website:
       contents:
         - en/index.qmd
         - en/about.qmd
-        - en/lessons/00-test.qmd     # temporary pipeline test
+        - en/lessons/01-simple-regression.qmd
+        - en/solutions/01-simple-regression.qmd
     - id: ar
       title: "الانحدار التطبيقي"
       contents:
         - ar/index.qmd
         - ar/about.qmd
-        - ar/lessons/00-test.qmd     # temporary pipeline test
+        - ar/lessons/01-simple-regression.qmd
+        - ar/solutions/01-simple-regression.qmd
   page-footer:
     center: "Text © 2026 Ammar Homaida, CC BY-SA 4.0 · Code: MIT"
 

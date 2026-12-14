@@ -1,0 +1,683 @@
+---
+title: "الدرس 1. الانحدار الخطي البسيط: التقدير والاستدلال"
+author: "عمار حميضه"
+format:
+  html: default
+  pdf: default
+---
+
+::: {.callout-note}
+## أهداف التعلّم
+
+بنهاية هذا الدرس ستكون قادرًا على أن:
+
+1. تصوغ نموذج الانحدار الخطي البسيط (Simple Linear Regression) وافتراضاته، وتفسّر $\beta_0$ و$\beta_1$ في سياق البيانات.
+2. تشتقّ مقدِّرَي المربعات الصغرى (Least Squares) $\hat\beta_1 = S_{xy}/S_{xx}$ و$\hat\beta_0 = \bar y - \hat\beta_1 \bar x$، وتحسبهما يدويًا وبلغة R، وتتحقق منهما بمقارنتهما بالدالة `lm()`.
+3. تثبت أن المقدِّرين غير متحيزين، وتشتق $\operatorname{Var}(\hat\beta_1) = \sigma^2/S_{xx}$، وتقدّر $\sigma^2$ بـ $s^2 = \mathrm{SSE}/(n-2)$ وتفسّر المقام $n-2$؛ وتجزّئ $\mathrm{SST} = \mathrm{SSR} + \mathrm{SSE}$ وتفسّر $R^2$ مع حدوده.
+4. تختبر الفرضية $H_0\colon \beta_1 = 0$ وتبني فترة ثقة لـ $\beta_1$ باستخدام توزيع $t_{n-2}$، وتفسّر النتيجتين.
+5. تميّز فترة الثقة للاستجابة المتوسطة عند $x_0$ من فترة التنبؤ بمشاهدة جديدة، وتحسب كلتيهما، وتفسّر لماذا لا يتقلّص عرض فترة التنبؤ إلى الصفر مع ازدياد $n$.
+:::
+
+```{r}
+#| label: setup
+#| include: false
+# Hidden: course functions for internal checks only. All code shown
+# to students is base R and runs in a fresh R session.
+source("../../shared/R/slr.R")
+```
+
+## الحدس {#sec-intuition}
+
+يجيب الانحدار عن سؤال بسيط: *كيف تتغير القيمة المتوسطة لمتغير الاستجابة $Y$ عندما يتغير متغير تفسيري $x$؟* يعرض @fig-cars مثالًا كلاسيكيًا هو بيانات `cars` المرفقة مع R: سرعة 50 سيارة (بوحدة ميل/ساعة، mph) والمسافة التي احتاجتها كلٌّ منها للتوقف (بالقدم)، وقد سُجّلت في عشرينيات القرن العشرين. من الواضح أن السيارات الأسرع تحتاج إلى مسافة أطول للتوقف، وأن النقاط تتبعثر حول اتجاه صاعد.
+
+```{r}
+#| label: fig-cars
+#| fig-cap: "مسافة التوقف مقابل السرعة في بيانات `cars`، مع خط المربعات الصغرى. تمثّل القطع الرأسية البواقي."
+#| fig-width: 6
+#| fig-height: 4
+fit_cars <- lm(dist ~ speed, data = cars)
+plot(dist ~ speed, data = cars, pch = 19, col = "grey40",
+     xlab = "Speed (mph)", ylab = "Stopping distance (ft)")
+abline(fit_cars, col = "steelblue", lwd = 2)
+segments(cars$speed, cars$dist, cars$speed, fitted(fit_cars),
+         col = "firebrick", lty = 3)
+```
+
+يلخّص الخط المستقيم هذا الاتجاه. فلأي خط مرشّح $y = b_0 + b_1 x$، تمثّل المسافة الرأسية بين نقطة مشاهَدة والخط، أي $y_i - (b_0 + b_1 x_i)$، الخطأَ الذي نرتكبه إذا استخدمنا الخط لوصف تلك النقطة. ونقيس المسافات *رأسيًا* لأن الغاية وصف $Y$ بمعلومية $x$، لا وصف $x$ بمعلومية $Y$.
+
+ولاختيار خط واحد نحتاج إلى مقياس واحد للخطأ الكلي. تختار طريقة **المربعات الصغرى** الخطَّ الذي يجعل *مجموع مربعات* المسافات الرأسية أصغر ما يمكن. وليس التربيع الخيار الوحيد الممكن (فتصغير مجموع المسافات المطلقة يعطي طريقة *أقل الانحرافات المطلقة* (Least Absolute Deviations)، وهي أقل تأثرًا بالنقاط الشاذة)، لكن له ثلاث مزايا تجعله نقطة البداية المعيارية: للحلّ الأمثل صيغة صريحة بسيطة؛ وهو مرتبط مباشرة بالتباينات، فيسهل اشتقاق خصائصه الإحصائية؛ وعندما تكون الأخطاء طبيعية يتطابق مع طريقة الإمكان الأعظم (Maximum Likelihood).
+
+## النموذج وافتراضاته {#sec-model}
+
+نشاهد $n$ من الأزواج $(x_1, y_1), \ldots, (x_n, y_n)$. **نموذج الانحدار الخطي البسيط** هو
+
+$$
+Y_i = \beta_0 + \beta_1 x_i + \varepsilon_i, \qquad i = 1, \ldots, n,
+$$ {#eq-model}
+
+حيث $\beta_0$ (الحد الثابت، Intercept) و$\beta_1$ (الميل، Slope) معلَمتان مجهولتان، و$\varepsilon_i$ خطأ عشوائي. وتُعامَل القيم $x_i$ على أنها **ثابتة** (ثوابت معلومة، أو على نحو مكافئ: نشترط على قيم $x$ المشاهَدة)؛ فكل العشوائية في الأخطاء، ومن ثَمّ في $Y_i$.
+
+الافتراضات عبارات عن الأخطاء، ومن ثَمّ عن الطريقة التي وُلّدت بها البيانات. ولكلٍّ منها معنى واضح، ودور محدد، وعاقبة عند الإخلال به.
+
+**الافتراض A1 (صحة المتوسط).** $\operatorname{E}(\varepsilon_i) = 0$ لكل $i$، بحيث $\operatorname{E}(Y_i) = \beta_0 + \beta_1 x_i$. أي إن الخط المستقيم هو الوصف الصحيح لكيفية اعتماد *متوسط* $Y$ على $x$: فعند كل قيمة لـ $x$ يكون متوسط الأخطاء صفرًا، ولا يبقى جزء منتظم. فإذا كانت العلاقة الحقيقية منحنية، كانت الأخطاء موجبة عند بعض قيم $x$ وسالبة عند غيرها، ووصفت التقديرات خطًا خاطئًا. وفي بيانات `cars` سبب فيزيائي للحذر: فمسافة الكبح تنمو تقريبًا مع *مربع* السرعة، فقد لا يكون الخط المستقيم إلا تقريبًا للمتوسط. ولاحظ أن A1 لا يمكن التحقق منه بحساب متوسط البواقي، لأن مجموعها صفر بحكم الإنشاء (@eq-resid-constraints)؛ وإنما يُتحقَّق منه بالبحث عن أنماط في رسم البواقي (الدرس 5).
+
+**الافتراض A2 (ثبات التباين، أو تجانس التباين، Homoscedasticity).** $\operatorname{Var}(\varepsilon_i) = \sigma^2$ لكل $i$: أي إن تبعثر $Y$ حول الخط واحد عند جميع قيم $x$. فإذا تغيّر التباين مع $x$ (*عدم تجانس التباين*، Heteroscedasticity)، بقيت تقديرات المربعات الصغرى غير متحيزة، لكن صيغ التباين في @sec-properties تصبح خاطئة، فتغدو الأخطاء المعيارية والاختبارات والفترات غير موثوقة، ولا تبقى المربعات الصغرى أدقَّ الطرق الخطية غير المتحيزة. ويبدو في @fig-cars أن تشتّت مسافات التوقف يزداد مع السرعة.
+
+**الافتراض A3 (عدم ارتباط الأخطاء).** $\operatorname{Cov}(\varepsilon_i, \varepsilon_j) = 0$ عندما $i \neq j$: أي إن معرفة خطأ مشاهدة ما لا تخبرنا شيئًا عن خطأ مشاهدة أخرى. ويُخَلّ بهذا الافتراض عادةً في البيانات المجموعة عبر الزمن (السلاسل الزمنية، Time Series)، وفي القياسات المتكررة على الوحدة نفسها، وفي البيانات العنقودية مثل المرضى داخل المستشفيات. وتبقى التقديرات غير متحيزة، لكن الأخطاء المعيارية المعتادة تكون خاطئة، وغالبًا أصغر مما ينبغي، فتبدو النتائج أدقَّ مما هي عليه.
+
+**الافتراض A4 (الطبيعية).** الأخطاء $\varepsilon_1, \ldots, \varepsilon_n$ مستقلة وتتبع $N(0, \sigma^2)$. ومع A1–A3 يحدّد هذا الافتراض التوزيع الكامل للبيانات. وهو لازم لاختبارات $t$ وفتراتها *الدقيقة* في @sec-inference و‌@sec-prediction. أما في الاستدلال على $\beta_0$ و$\beta_1$، فإن الانحرافات المعتدلة عن الطبيعية قليلة الأثر في العينات الكبيرة؛ وأما في فترات التنبؤ فلها أثر مهما كان حجم العينة (@sec-prediction).
+
+**دور $x$.** إن معاملة $x_i$ على أنها ثابتة تفترض أيضًا أنها مقيسة دون خطأ. فإذا سُجّلت $x$ مع خطأ قياس عشوائي، كان ميل المربعات الصغرى متحيزًا نحو الصفر (*التوهين*، Attenuation)، مهما كبرت العينة.
+
+| الافتراض | لازم من أجل | عند الإخلال به |
+|:-----------|:-----------|:------------|
+| A1 صحة المتوسط | عدم تحيز $\hat\beta_0, \hat\beta_1$؛ وكل نتيجة لاحقة | تصف التقديرات خطًا خاطئًا؛ ويُظهر رسم البواقي نمطًا |
+| A2 ثبات التباين | صيغ التباين؛ مبرهنة غاوس–ماركوف؛ اختبارات $t$ وفتراتها | تبقى التقديرات غير متحيزة؛ لكن الأخطاء المعيارية والاختبارات والفترات غير موثوقة |
+| A3 عدم ارتباط الأخطاء | صيغ التباين؛ مبرهنة غاوس–ماركوف؛ اختبارات $t$ وفتراتها | تبقى التقديرات غير متحيزة؛ والأخطاء المعيارية غالبًا أصغر مما ينبغي |
+| A4 الطبيعية | اختبارات $t$ وفتراتها الدقيقة؛ فترات التنبؤ | الاستدلال على الميل صحيح تقريبًا عندما تكون $n$ كبيرة؛ وقد تكون تغطية فترات التنبؤ خاطئة |
+
+: افتراضات نموذج الانحدار الخطي البسيط، وما يلزم كلٌّ منها من أجله، وعاقبة الإخلال به. {#tbl-assumptions}
+
+تكفي الافتراضات A1–A3 للتقدير (@sec-ls و‌@sec-properties). أما الافتراض A4 فلا يلزم إلا للاستدلال *الدقيق* المبني على توزيع $t$ في @sec-inference و‌@sec-prediction.
+
+**تفسير المعلَمات.** $\beta_1$ هو التغير في *متوسط* $Y$ عندما تزداد $x$ وحدة واحدة. و$\beta_0$ هو متوسط $Y$ عندما $x = 0$؛ ولا يكون له معنى مفيد إلا إذا وقعت $x = 0$ داخل مدى البيانات أو قريبًا منه. ففي مثال `cars` لا توجد سيارة سرعتها 0 (أصغر سرعة 4 ميل/ساعة)، فلا ينبغي قراءة الحد الثابت على أنه مسافة توقف فيزيائية. وأخيرًا، يصف ميل الانحدار ارتباطًا: ولا يكون له معنى سببي إلا إذا دعم التصميمُ ذلك (كالتجربة العشوائية مثلًا).
+
+## التقدير بالمربعات الصغرى {#sec-ls}
+
+نعرّف معيار المربعات الصغرى
+
+$$
+S(b_0, b_1) = \sum_{i=1}^{n} \bigl(y_i - b_0 - b_1 x_i\bigr)^2 .
+$$
+
+وبمساواة المشتقتين الجزئيتين بالصفر نحصل على **المعادلات الطبيعية** (Normal Equations)
+
+$$
+\sum_{i=1}^{n} \bigl(y_i - b_0 - b_1 x_i\bigr) = 0, \qquad
+\sum_{i=1}^{n} x_i \bigl(y_i - b_0 - b_1 x_i\bigr) = 0 .
+$$ {#eq-normal}
+
+ونستخدم الرموز
+
+$$
+S_{xx} = \sum_{i=1}^{n} (x_i - \bar x)^2, \qquad
+S_{xy} = \sum_{i=1}^{n} (x_i - \bar x)(y_i - \bar y), \qquad
+S_{yy} = \sum_{i=1}^{n} (y_i - \bar y)^2 .
+$$
+
+تعطي المعادلة الطبيعية الأولى $b_0 = \bar y - b_1 \bar x$. وبالتعويض في الثانية، واستخدام $\sum x_i (y_i - \bar y) = S_{xy}$ و$\sum x_i (x_i - \bar x) = S_{xx}$، نحصل على $S_{xy} = b_1 S_{xx}$. ومن ثَمّ، بشرط $S_{xx} > 0$ (أي ألّا تكون قيم $x$ كلها متساوية)،
+
+$$
+\hat\beta_1 = \frac{S_{xy}}{S_{xx}}, \qquad \hat\beta_0 = \bar y - \hat\beta_1 \bar x .
+$$ {#eq-ls}
+
+وهذه النقطة الحرجة هي النهاية الصغرى الوحيدة: فـ $S$ دالة تربيعية في $(b_0, b_1)$، ومصفوفة هِسّه (Hessian) لها، $2\begin{pmatrix} n & \sum x_i \\ \sum x_i & \sum x_i^2 \end{pmatrix}$، قطرها موجب ومحددها $4 n S_{xx} > 0$، فهي موجبة التحديد.
+
+**القيم المقدَّرة** (Fitted Values) هي $\hat y_i = \hat\beta_0 + \hat\beta_1 x_i$، و**البواقي** (Residuals) هي $e_i = y_i - \hat y_i$. وتنصّ المعادلات الطبيعية (@eq-normal) مباشرةً على أن
+
+$$
+\sum_{i=1}^{n} e_i = 0, \qquad \sum_{i=1}^{n} x_i e_i = 0 ,
+$$ {#eq-resid-constraints}
+
+وتُبيّن صيغة $\hat\beta_0$ أن الخط المقدَّر يمرّ دائمًا بالنقطة $(\bar x, \bar y)$.
+
+**صيغ مكافئة للميل.** يمكن كتابة المقدِّر $\hat\beta_1$ بعدة طرق. تقدّم كلٌّ منها فهمًا مختلفًا، وكلها تعطي العدد نفسه.
+
+1. *يكفي تمركز $x$.* لأن $\sum (x_i - \bar x)\bar y = 0$،
+   $$\hat\beta_1 = \frac{\sum (x_i - \bar x)\, y_i}{S_{xx}} .$$
+2. *الصيغة الحسابية.* بفكّ المجاميع نحصل على
+   $$\hat\beta_1 = \frac{n \sum x_i y_i - \sum x_i \sum y_i}{n \sum x_i^2 - \left(\sum x_i\right)^2} .$$
+   وهي ملائمة للحساب اليدوي من بضعة مجاميع، لكنها تطرح عددين كبيرين متقاربين، فتفقد الدقة على الحاسوب عندما تكون قيم $x$ كبيرة. لذلك تستخدم البرمجيات المجاميعَ الممركزة أو طرق المصفوفات بدلًا منها.
+3. *صيغة الارتباط.* $\hat\beta_1 = r\, s_y / s_x$، حيث $r$ معامل الارتباط في العينة (انظر @eq-r2-r في @sec-fit). فالميل هو معامل الارتباط بعد تحويله من وحدات الانحراف المعياري إلى وحدات $y$ لكل وحدة من $x$.
+4. *متوسط مرجَّح لميول الخطوط المارّة بالمركز.* لكل نقطة تحقق $x_i \neq \bar x$، ميل الخط الواصل بينها وبين $(\bar x, \bar y)$ هو $(y_i - \bar y)/(x_i - \bar x)$. عندئذٍ
+   $$\hat\beta_1 = \sum_{i:\, x_i \neq \bar x} w_i \, \frac{y_i - \bar y}{x_i - \bar x}, \qquad w_i = \frac{(x_i - \bar x)^2}{S_{xx}}, \qquad \sum w_i = 1 .$$
+   وتنال النقاط البعيدة عن $\bar x$ في اتجاه $x$ أكبر الأوزان، ولهذا يمكن لقيمة متطرفة واحدة لـ $x$ أن تهيمن على التوفيق (مجموعة البيانات 4 في رباعية أنسكومب في @sec-fit).
+5. *متوسط مرجَّح لميول جميع الأزواج.* لكل زوج من النقاط يحقق $x_i \neq x_j$، ليكن $b_{ij} = (y_j - y_i)/(x_j - x_i)$. عندئذٍ
+   $$\hat\beta_1 = \frac{\sum_{i<j} (x_j - x_i)^2 \, b_{ij}}{\sum_{i<j} (x_j - x_i)^2} ,$$
+   لأن $\sum_{i<j} (x_j - x_i)(y_j - y_i) = n S_{xy}$ و$\sum_{i<j} (x_j - x_i)^2 = n S_{xx}$. فالأزواج المتباعدة في $x$ تحدد الميل بموثوقية أكبر، فتنال وزنًا أكبر.
+
+تحسب الشيفرة التالية كل هذه الصيغ لبيانات `cars` وتتحقق من اتفاقها مع `lm()`.
+
+```{r}
+#| label: slope-forms
+x <- cars$speed
+y <- cars$dist
+n <- length(x)
+Sxx <- sum((x - mean(x))^2)
+Sxy <- sum((x - mean(x)) * (y - mean(y)))
+
+b1_definition  <- Sxy / Sxx
+b1_centred_x   <- sum((x - mean(x)) * y) / Sxx
+b1_computation <- (n * sum(x * y) - sum(x) * sum(y)) /
+                  (n * sum(x^2) - sum(x)^2)
+b1_correlation <- cor(x, y) * sd(y) / sd(x)
+
+# weighted average of slopes through (mean(x), mean(y))
+w    <- (x - mean(x))^2 / Sxx
+keep <- x != mean(x)
+slopes_c  <- (y[keep] - mean(y)) / (x[keep] - mean(x))
+b1_centre <- sum(w[keep] * slopes_c)
+
+# weighted average of all pairwise slopes
+pairs <- combn(n, 2)            # all pairs i < j
+dx <- x[pairs[2, ]] - x[pairs[1, ]]
+dy <- y[pairs[2, ]] - y[pairs[1, ]]
+ok <- dx != 0
+b1_pairwise <- sum(dx[ok]^2 * (dy[ok] / dx[ok])) / sum(dx^2)
+
+forms <- c(definition  = b1_definition,
+           centred_x   = b1_centred_x,
+           computation = b1_computation,
+           correlation = b1_correlation,
+           centre      = b1_centre,
+           pairwise    = b1_pairwise)
+b1_lm <- unname(coef(lm(dist ~ speed, data = cars))["speed"])
+stopifnot(all(abs(forms - b1_lm) < 1e-10))
+round(forms, 6)
+```
+
+## خصائص المقدِّرات {#sec-properties}
+
+**الخطية في الاستجابات.** لنكتب $k_i = (x_i - \bar x)/S_{xx}$. وبما أن $\sum (x_i - \bar x)\bar y = 0$،
+
+$$
+\hat\beta_1 = \sum_{i=1}^{n} k_i Y_i, \qquad
+\sum k_i = 0, \quad \sum k_i x_i = 1, \quad \sum k_i^2 = \frac{1}{S_{xx}} .
+$$
+
+**عدم التحيز (A1).** $\operatorname{E}(\hat\beta_1) = \sum k_i (\beta_0 + \beta_1 x_i) = \beta_0 \sum k_i + \beta_1 \sum k_i x_i = \beta_1$، و$\operatorname{E}(\hat\beta_0) = \operatorname{E}(\bar Y) - \bar x \beta_1 = \beta_0 + \beta_1 \bar x - \beta_1 \bar x = \beta_0$.
+
+**التباينات والتغاير (A1–A3).** بما أن $Y_i$ غير مترابطة وتباين كلٍّ منها $\sigma^2$،
+
+$$
+\operatorname{Var}(\hat\beta_1) = \sigma^2 \sum k_i^2 = \frac{\sigma^2}{S_{xx}} .
+$$ {#eq-var-b1}
+
+وفضلًا عن ذلك $\operatorname{Cov}(\bar Y, \hat\beta_1) = \sum_i \tfrac{1}{n} k_i \sigma^2 = 0$. وبكتابة $\hat\beta_0 = \bar Y - \hat\beta_1 \bar x$ نحصل على
+
+$$
+\operatorname{Var}(\hat\beta_0) = \sigma^2 \left( \frac{1}{n} + \frac{\bar x^2}{S_{xx}} \right), \qquad
+\operatorname{Cov}(\hat\beta_0, \hat\beta_1) = -\frac{\bar x \, \sigma^2}{S_{xx}} .
+$$ {#eq-var-b0}
+
+تُبيّن @eq-var-b1 كيف نحصل على ميل دقيق: فزيادة عدد المشاهدات وتوسيع انتشار قيم $x$ كلاهما يزيد $S_{xx}$. والتغاير السالب عندما $\bar x > 0$ أمر بديهي: فالخط الأشد انحدارًا مما ينبغي لا بد أن يكون حدّه الثابت أصغر مما ينبغي كي يمرّ بالنقطة $(\bar x, \bar y)$.
+
+**مبرهنة غاوس–ماركوف (Gauss–Markov).** في ظل A1–A3، ومن بين كل المقدِّرات الخطية في $Y_1, \ldots, Y_n$ وغير المتحيزة، تملك مقدِّرات المربعات الصغرى أصغر تباين: فهي *أفضل المقدِّرات الخطية غير المتحيزة* (Best Linear Unbiased Estimators, BLUE). وسنبرهن ذلك بصيغة المصفوفات في الدرس 2. ولاحظ ما *لا* تقوله المبرهنة: قد يكون لمقدِّر متحيز متوسطُ مربع خطأ أصغر. وهذه الملاحظة هي نقطة انطلاق مقدِّرات الانكماش (Shrinkage Estimators) في الدروس 7–9.
+
+**تقدير $\sigma^2$.** مجموع مربعات البواقي هو $\mathrm{SSE} = \sum e_i^2$. ويعطي حساب قصير $\mathrm{SSE} = S_{yy} - \hat\beta_1^2 S_{xx}$. وفي ظل A1–A3 يكون $\operatorname{E}(S_{yy}) = (n-1)\sigma^2 + \beta_1^2 S_{xx}$ و$\operatorname{E}(\hat\beta_1^2) = \operatorname{Var}(\hat\beta_1) + \beta_1^2 = \sigma^2/S_{xx} + \beta_1^2$. ومن ثَمّ
+
+$$
+\operatorname{E}(\mathrm{SSE}) = (n-1)\sigma^2 + \beta_1^2 S_{xx} - \sigma^2 - \beta_1^2 S_{xx} = (n-2)\sigma^2 ,
+\qquad
+s^2 = \frac{\mathrm{SSE}}{n-2}
+$$ {#eq-s2}
+
+مقدِّر غير متحيز (Unbiased Estimator) لـ $\sigma^2$. وللمقام $n-2$ تفسير بسيط: فالبواقي الـ $n$ يجب أن تحقق القيدين الخطيين في @eq-resid-constraints، فلا يبقى منها حرًّا إلا $n-2$. ونقول إن لـ $s^2$ عددًا من **درجات الحرية** (Degrees of Freedom) قدره $n - 2$، إذ تُفقد درجة لكل معلَمة مقدَّرة. ونسمّي $s = \sqrt{s^2}$ *الخطأ المعياري للبواقي* (Residual Standard Error)، وبإحلال $s$ محل $\sigma$ في @eq-var-b1 و‌@eq-var-b0 نحصل على الخطأين المعياريين (Standard Errors) المقدَّرين $\operatorname{se}(\hat\beta_1) = s/\sqrt{S_{xx}}$ و$\operatorname{se}(\hat\beta_0) = s\sqrt{1/n + \bar x^2/S_{xx}}$.
+
+## ما مدى جودة توفيق الخط؟ {#sec-fit}
+
+ينقسم التغير الكلي في الاستجابات إلى جزء يفسّره الخط وجزء متبقٍّ:
+
+$$
+\underbrace{\sum (y_i - \bar y)^2}_{\mathrm{SST}}
+= \underbrace{\sum (\hat y_i - \bar y)^2}_{\mathrm{SSR}}
++ \underbrace{\sum (y_i - \hat y_i)^2}_{\mathrm{SSE}} .
+$$ {#eq-anova}
+
+ويختفي الحد المتقاطع $2\sum (\hat y_i - \bar y) e_i$ لأن $\hat y_i - \bar y = \hat\beta_1 (x_i - \bar x)$، ولأن $\sum (x_i - \bar x) e_i = 0$ بحسب @eq-resid-constraints. ويعطي التعبير نفسه $\mathrm{SSR} = \hat\beta_1^2 S_{xx}$.
+
+**معامل التحديد** (Coefficient of Determination) هو نسبة التغير المفسَّر،
+
+$$
+R^2 = \frac{\mathrm{SSR}}{\mathrm{SST}} = 1 - \frac{\mathrm{SSE}}{\mathrm{SST}}, \qquad 0 \le R^2 \le 1 .
+$$ {#eq-r2}
+
+وفي الانحدار البسيط يرتبط $R^2$ بمعامل الارتباط في العينة $r = S_{xy}/\sqrt{S_{xx} S_{yy}}$:
+
+$$
+\hat\beta_1 = r \, \frac{s_y}{s_x}, \qquad R^2 = \frac{\hat\beta_1^2 S_{xx}}{S_{yy}} = \frac{S_{xy}^2}{S_{xx} S_{yy}} = r^2 ,
+$$ {#eq-r2-r}
+
+حيث $s_x$ و$s_y$ الانحرافان المعياريان لـ $x$ و$y$ في العينة.
+
+**ما لا يخبرك به $R^2$.** يقيس $R^2$ مدى تجمّع النقاط حول الخط المقدَّر، ولا شيء أكثر من ذلك. فهو لا يبيّن هل الخط المستقيم هو النموذج الصحيح، ولا هل الافتراضات متحققة، ولا هل تهيمن بضع نقاط على التوفيق. ويعتمد أيضًا على مدى $x$ في العينة: فالعلاقة نفسها إذا شوهدت على مدى أوسع من $x$ أعطت $R^2$ أكبر.
+
+وتوضّح مجموعات البيانات الأربع في رباعية أنسكومب (Anscombe's Quartet؛ بيانات `anscombe` المرفقة مع R) هذه الفكرة. فالمجموعات الأربع تعطي خطًا مقدَّرًا وقيمة $R^2$ شبه متطابقين (@tbl-anscombe)، ومع ذلك تُظهر الرسوم في @fig-anscombe علاقة خطية، ومنحنى، وخطًا تشوّهه نقطة شاذة واحدة، وميلًا تحدده نقطة واحدة.
+
+```{r}
+#| label: tbl-anscombe
+#| tbl-cap: "توفيقات المربعات الصغرى لمجموعات بيانات أنسكومب الأربع (n = 11 لكل منها)."
+anscombe_tab <- data.frame(Dataset = character(4), Intercept = 0,
+                           Slope = 0, R2 = 0)
+for (j in 1:4) {
+  x <- anscombe[[paste0("x", j)]]
+  y <- anscombe[[paste0("y", j)]]
+  b1 <- sum((x - mean(x)) * (y - mean(y))) / sum((x - mean(x))^2)
+  b0 <- mean(y) - b1 * mean(x)
+  r2 <- cor(x, y)^2
+  fit <- lm(y ~ x)                  # check the hand formulas
+  stopifnot(isTRUE(all.equal(unname(coef(fit)), c(b0, b1))),
+            isTRUE(all.equal(summary(fit)$r.squared, r2)))
+  anscombe_tab[j, ] <- list(as.character(j), b0, b1, r2)
+}
+# knitr::kable() formats the table; print(anscombe_tab) also works
+knitr::kable(anscombe_tab, digits = 3, align = "crrr",
+             format.args = list(nsmall = 3))
+```
+
+```{r}
+#| label: fig-anscombe
+#| fig-cap: "رباعية أنسكومب: أربع مجموعات بيانات لها خطوط مربعات صغرى وقيم R² شبه متطابقة."
+#| fig-width: 7
+#| fig-height: 5.5
+op <- par(mfrow = c(2, 2), mar = c(4, 4, 1.5, 1))
+for (j in 1:4) {
+  x <- anscombe[[paste0("x", j)]]; y <- anscombe[[paste0("y", j)]]
+  plot(x, y, pch = 19, col = "grey40",
+       xlim = c(3, 20), ylim = c(3, 13),
+       main = paste("Dataset", j), xlab = "x", ylab = "y")
+  abline(lm(y ~ x), col = "steelblue", lwd = 2)
+}
+par(op)
+```
+
+والعبرة: ارسم البيانات دائمًا، ولا تحكم على انحدار بقيمة $R^2$ وحدها.
+
+## الاستدلال على الميل {#sec-inference}
+
+لإجراء اختبارات الفرضيات وبناء الفترات نضيف الافتراض A4. عندئذٍ يكون $\hat\beta_1 = \sum k_i Y_i$ تركيبًا خطيًا من متغيرات طبيعية مستقلة، فيكون
+
+$$
+\hat\beta_1 \sim N\!\left(\beta_1, \frac{\sigma^2}{S_{xx}}\right) .
+$$
+
+ويمكن أيضًا إثبات (يقدّم الدرس 3 البرهان بصيغة المصفوفات) أن $(n-2)s^2/\sigma^2 \sim \chi^2_{n-2}$، وأن $s^2$ مستقل عن $\hat\beta_1$. وبالجمع بين النتيجتين
+
+$$
+T = \frac{\hat\beta_1 - \beta_1}{\operatorname{se}(\hat\beta_1)}
+  = \frac{\hat\beta_1 - \beta_1}{s / \sqrt{S_{xx}}} \sim t_{n-2} .
+$$ {#eq-t}
+
+**اختبار الفرضية $H_0\colon \beta_1 = 0$.** الإحصاءة هي $t = \hat\beta_1 / \operatorname{se}(\hat\beta_1)$، والقيمة الاحتمالية (p-value) ذات الطرفين هي $2\,P(T_{n-2} \ge |t|)$. والقيمة الاحتمالية الصغيرة دليل على وجود ارتباط خطي بين $x$ ومتوسط $Y$. أما القيمة الاحتمالية الكبيرة فلا تُثبت انعدام العلاقة: فقد تكون العلاقة غير خطية، أو تكون العينة أصغر من أن تكشفها.
+
+**فترة الثقة.** فترة ثقة (Confidence Interval) بمستوى $100(1-\alpha)\%$ لـ $\beta_1$ هي
+
+$$
+\hat\beta_1 \pm t_{n-2,\,1-\alpha/2} \; \frac{s}{\sqrt{S_{xx}}} ,
+$$ {#eq-ci-b1}
+
+حيث $t_{n-2,\,1-\alpha/2}$ هو المئين $1-\alpha/2$ لتوزيع $t_{n-2}$. ومستوى الثقة خاصية *للإجراء*: ففي العينات المتكررة من النموذج نفسه، تحتوي $100(1-\alpha)\%$ من الفترات المبنية بهذه الطريقة على $\beta_1$ الحقيقية. ويتيح لك التطبيق في @sec-app مشاهدة ذلك. ويرفض الاختبار ذو الطرفين عند المستوى $\alpha$ الفرضية $H_0\colon\beta_1 = 0$ عندما تستبعد الفترة في @eq-ci-b1 القيمة 0، وفي هذه الحالة فقط.
+
+والاستدلال على $\beta_0$ له الصورة نفسها، مع $\operatorname{se}(\hat\beta_0)$ بدلًا من $\operatorname{se}(\hat\beta_1)$؛ ونادرًا ما يكون مهمًا ما لم تكن $x = 0$ قيمة ذات معنى.
+
+وإذا أُخلّ بالافتراض A4 مع تحقق A1–A3، بقي اختبار الميل وفترته المبنيّان على $t$ صحيحين تقريبًا في العينات الكبيرة، لأن $\hat\beta_1$ مجموع مرجَّح للأخطاء فتنطبق مبرهنة النهاية المركزية (Central Limit Theorem)، بشرط ألّا تهيمن قيمة واحدة $x_i$ على $S_{xx}$ (رسميًا: $\max_i (x_i - \bar x)^2 / S_{xx} \to 0$). وتعتمد كل هذه النتائج على A1–A3، التي يُتحقَّق منها برسوم البواقي في الدرس 5. ففي @fig-cars مثلًا يبدو أن تشتّت مسافات التوقف يزداد مع السرعة، مما يثير الشك في A2.
+
+## تقدير الاستجابة المتوسطة مقابل التنبؤ بمشاهدة جديدة {#sec-prediction}
+
+عند قيمة مختارة $x_0$ يوجد سؤالان مختلفان:
+
+1. **ما الاستجابة المتوسطة** $\mu_0 = \beta_0 + \beta_1 x_0$؟ مثلًا: متوسط مسافة التوقف لجميع السيارات التي تسير بسرعة 20 ميل/ساعة.
+2. **ما قيمة مشاهدة جديدة** $Y_0 = \beta_0 + \beta_1 x_0 + \varepsilon_0$؟ مثلًا: مسافة توقف السيارة التالية التي تُختبر عند 20 ميل/ساعة.
+
+يستخدم السؤالان التقدير النقطي نفسه، $\hat y_0 = \hat\beta_0 + \hat\beta_1 x_0$، لكن عدم اليقين فيهما مختلف.
+
+**الاستجابة المتوسطة.** بكتابة $\hat y_0 = \bar Y + \hat\beta_1 (x_0 - \bar x)$ واستخدام $\operatorname{Cov}(\bar Y, \hat\beta_1) = 0$،
+
+$$
+\operatorname{Var}(\hat y_0) = \sigma^2 \left( \frac{1}{n} + \frac{(x_0 - \bar x)^2}{S_{xx}} \right) .
+$$
+
+**المشاهدة الجديدة.** الخطأ الجديد $\varepsilon_0$ مستقل عن العينة، فيكون لخطأ التنبؤ $Y_0 - \hat y_0$ متوسط صفري وتباين
+
+$$
+\operatorname{Var}(Y_0 - \hat y_0) = \sigma^2 + \operatorname{Var}(\hat y_0)
+= \sigma^2 \left( 1 + \frac{1}{n} + \frac{(x_0 - \bar x)^2}{S_{xx}} \right) .
+$$
+
+وفي ظل A1–A4، يعطي إحلال $s$ محل $\sigma$ الفترتين:
+
+$$
+\mu_0: \quad
+\hat y_0 \pm t_{n-2,\,1-\alpha/2} \; s \sqrt{\frac{1}{n} + \frac{(x_0 - \bar x)^2}{S_{xx}}}
+$$ {#eq-ci-mean}
+
+$$
+Y_0: \quad
+\hat y_0 \pm t_{n-2,\,1-\alpha/2} \; s \sqrt{1 + \frac{1}{n} + \frac{(x_0 - \bar x)^2}{S_{xx}}}
+$$ {#eq-pi}
+
+حيث @eq-ci-mean فترة الثقة للاستجابة المتوسطة $\mu_0$، و‌@eq-pi فترة التنبؤ (Prediction Interval) بالمشاهدة الجديدة $Y_0$. وتنتج عن هاتين الصيغتين ثلاث سمات:
+
+- **الفترتان أضيق ما تكونان عند $x_0 = \bar x$**، وتتسعان كلما ابتعدت $x_0$ عن مركز البيانات. وخارج المدى المشاهَد لـ $x$ (*الاستكمال الخارجي*، Extrapolation) تعتمدان أيضًا على افتراض لا يمكن اختباره، هو أن الخط المستقيم يظل صالحًا هناك.
+- **فترة التنبؤ أوسع دائمًا**، لأنها يجب أن تراعي أيضًا الخطأ $\varepsilon_0$ للمشاهدة الجديدة.
+- **فترة الثقة وحدها يتقلّص عرضها إلى الصفر.** فمع ازدياد $n$، وانتشار قيم $x$ بحيث $S_{xx} \to \infty$، يؤول كلٌّ من $1/n$ و$(x_0-\bar x)^2/S_{xx}$ إلى 0، و$s \to \sigma$، و$t_{n-2,\,0.975} \to z_{0.975} \approx 1.96$. لذلك تتقلّص فترة الثقة 95% لـ $\mu_0$ إلى النقطة $\mu_0$ وحدها، بينما يؤول نصف عرض فترة التنبؤ 95% إلى $1.96\,\sigma$، أي عرض كلي يقارب $3.92\,\sigma$. فمزيد من البيانات يخبرنا أكثر عن المتوسط، لكنه لا يستطيع إزالة عشوائية المشاهدة الفردية.
+
+وتحذير أخير: تعتمد فترة التنبؤ على A4 أكثر بكثير مما تعتمد عليه فترة الثقة. ففترة الثقة تتعلق بمتوسط، فتساعد مبرهنة النهاية المركزية عندما لا تكون الأخطاء طبيعية. أما فترة التنبؤ فتتعلق بالخطأ المفرد $\varepsilon_0$، ولا تجعل أي كمية من البيانات ذلك الخطأ طبيعيًا. فإذا كانت الأخطاء ملتوية أو ثقيلة الذيلين، فقد تكون تغطية فترة التنبؤ خاطئة حتى في العينات الكبيرة جدًا.
+
+## مثال تطبيقي بلغة R {#sec-example}
+
+ننفّذ الآن كل حسابات هذا الدرس على بيانات `cars`، أولًا يدويًا من الصيغ ثم بدوال R الجاهزة، ونتحقق من اتفاق الطريقتين. تستخدم كل الشيفرات R الأساسية (base R) وحدها، وتعمل في جلسة R جديدة. ولا تُستخدم هنا أعداد عشوائية، فلا حاجة إلى `set.seed()`؛ وسيظهر في @sec-app.
+
+```{r}
+#| label: cars-hand
+x <- cars$speed                  # speed (mph)
+y <- cars$dist                   # stopping distance (ft)
+n <- length(x)
+
+# Least-squares estimates (Equation 3)
+Sxx <- sum((x - mean(x))^2)
+Sxy <- sum((x - mean(x)) * (y - mean(y)))
+b1  <- Sxy / Sxx
+b0  <- mean(y) - b1 * mean(x)
+
+# Fitted values, residuals and s^2 (Equation 7)
+yhat <- b0 + b1 * x
+e    <- y - yhat
+SSE  <- sum(e^2)
+s2   <- SSE / (n - 2)
+s    <- sqrt(s2)
+
+# Sums of squares and R^2 (Equations 8 and 9)
+SST <- sum((y - mean(y))^2)
+SSR <- sum((yhat - mean(y))^2)
+R2  <- SSR / SST
+
+# Standard errors (Equations 5 and 6, sigma replaced by s)
+se_b1 <- s / sqrt(Sxx)
+se_b0 <- s * sqrt(1 / n + mean(x)^2 / Sxx)
+
+# t-test of H0: beta1 = 0 and 95% CI (Equations 11 and 12)
+t_b1  <- b1 / se_b1
+p_b1  <- 2 * pt(abs(t_b1), df = n - 2, lower.tail = FALSE)
+q     <- qt(0.975, df = n - 2)
+ci_b1 <- b1 + c(-1, 1) * q * se_b1
+
+round(c(b0 = b0, b1 = b1, s = s, R2 = R2, se_b1 = se_b1,
+        t = t_b1, ci_low = ci_b1[1], ci_high = ci_b1[2]), 4)
+```
+
+والكميات نفسها من `lm()`، مع التحقق من اتفاق كلٍّ منها مع الحساب اليدوي:
+
+```{r}
+#| label: cars-lm
+fit <- lm(dist ~ speed, data = cars)
+cf  <- summary(fit)$coefficients
+stopifnot(
+  isTRUE(all.equal(unname(coef(fit)), c(b0, b1))),
+  isTRUE(all.equal(sigma(fit), s)),
+  isTRUE(all.equal(summary(fit)$r.squared, R2)),
+  isTRUE(all.equal(SST, SSR + SSE)),
+  isTRUE(all.equal(R2, cor(x, y)^2)),
+  isTRUE(all.equal(unname(cf[, "Std. Error"]), c(se_b0, se_b1))),
+  isTRUE(all.equal(cf["speed", "t value"], t_b1)),
+  isTRUE(all.equal(cf["speed", "Pr(>|t|)"], p_b1)),
+  isTRUE(all.equal(unname(confint(fit)["speed", ]), ci_b1)),
+  abs(sum(e)) < 1e-8,              # Equation 4
+  abs(sum(x * e)) < 1e-8
+)
+summary(fit)
+```
+
+**التفسير.** ترتبط كل زيادة في السرعة قدرها 1 ميل/ساعة بزيادة تقارب `r round(b1, 2)` قدمًا في *متوسط* مسافة التوقف، بفترة ثقة 95% تمتد من `r round(ci_b1[1], 2)` إلى `r round(ci_b1[2], 2)` قدمًا لكل ميل/ساعة. وبالوحدات المترية (1 ميل/ساعة = 1.609344 كم/ساعة، 1 قدم = 0.3048 م) يقارب ذلك `r round(b1 * 0.3048 / 1.609344, 3)` مترًا لكل كم/ساعة. وإحصاءة $t$ تساوي `r round(t_b1, 2)` بـ `r n - 2` درجة حرية، فالميل مختلف عن 0 بوضوح شديد ($p < 10^{-11}$). ويفسّر الخط `r round(100 * R2)`% من التغير في مسافة التوقف ($R^2 = `r round(R2, 3)`$)، والخطأ المعياري للبواقي $s = `r round(s, 2)`$ قدمًا. أما الحد الثابت، $\hat\beta_0 = `r round(b0, 2)`$ قدمًا، فسالب ولا معنى فيزيائيًا له: إنه قيمة الخط عند سرعة 0، وهي أدنى بكثير من أصغر سرعة مشاهَدة (@sec-model).
+
+**الفترتان عند $x_0 = 20$ ميل/ساعة.** نحسب @eq-ci-mean و‌@eq-pi يدويًا ونقارنهما بـ `predict()`:
+
+```{r}
+#| label: cars-intervals
+x0  <- 20
+y0  <- b0 + b1 * x0
+h0  <- 1 / n + (x0 - mean(x))^2 / Sxx
+ci0 <- y0 + c(-1, 1) * q * s * sqrt(h0)       # mean response
+pi0 <- y0 + c(-1, 1) * q * s * sqrt(1 + h0)   # new observation
+
+new <- data.frame(speed = x0)
+p_ci <- predict(fit, new, interval = "confidence")
+p_pi <- predict(fit, new, interval = "prediction")
+stopifnot(isTRUE(all.equal(unname(p_ci[1, ]), c(y0, ci0))),
+          isTRUE(all.equal(unname(p_pi[1, ]), c(y0, pi0))))
+rbind(confidence = p_ci[1, ], prediction = p_pi[1, ])
+```
+
+عند 20 ميل/ساعة يبلغ *متوسط* مسافة التوقف المقدَّر `r round(y0, 1)` قدمًا، بفترة ثقة 95% من `r round(ci0[1], 1)` إلى `r round(ci0[2], 1)` قدمًا. أما سيارة *واحدة* تُختبر عند 20 ميل/ساعة فيُتنبأ بأنها تحتاج إلى ما بين `r round(pi0[1], 1)` و`r round(pi0[2], 1)` قدمًا: ففترة التنبؤ أعرض بنحو `r round(diff(pi0) / diff(ci0), 1)` مرات. ويعرض @fig-cars-bands النطاقين على كامل مدى السرعات.
+
+```{r}
+#| label: fig-cars-bands
+#| fig-cap: "بيانات `cars` مع خط المربعات الصغرى، ونطاق الثقة 95% للاستجابة المتوسطة (متقطع)، ونطاق التنبؤ 95% لمشاهدة جديدة (منقط)."
+#| fig-width: 6
+#| fig-height: 4
+grid <- data.frame(speed = seq(4, 25, length.out = 200))
+cb <- predict(fit, grid, interval = "confidence")
+pb <- predict(fit, grid, interval = "prediction")
+plot(dist ~ speed, data = cars, pch = 19, col = "grey40",
+     ylim = range(pb, cars$dist),
+     xlab = "Speed (mph)", ylab = "Stopping distance (ft)")
+matlines(grid$speed, cb, lty = c(1, 2, 2), lwd = c(2, 1, 1),
+         col = "steelblue")
+matlines(grid$speed, pb[, 2:3], lty = 3, lwd = 1.5,
+         col = "firebrick")
+legend("topleft", bty = "n",
+       legend = c("Fitted line", "95% CI (mean)", "95% PI (new)"),
+       lty = c(1, 2, 3),
+       col = c("steelblue", "steelblue", "firebrick"))
+```
+
+لاحظ في @fig-cars-bands أن عدة مشاهدات عند السرعات العالية تقع قرب حدود نطاق التنبؤ أو خارجها، بينما تقع النقاط عند السرعات المنخفضة داخله بوضوح. وهذا هو التشتّت المتزايد الذي لوحظ من قبل في @fig-cars، وهو علامة على أن الافتراض A2 قد لا يتحقق. ويعود الدرس 5 إلى هذا المثال.
+
+بيئة الحوسبة المستخدمة لإنتاج هذه النتائج:
+
+```{r}
+#| label: session-info
+print(sessionInfo(), locale = FALSE)
+```
+
+## التطبيق التفاعلي {#sec-app}
+
+يحاكي التطبيق *Fit, intervals and sampling variability* (التوفيق والفترات وتغيّر المعاينة) بيانات من النموذج في @eq-model بخط حقيقي تختاره أنت. ولأن الحقيقة معلومة، يمكنك أن ترى كيف تسلك التقديرات والفترات عبر العينات المتكررة، وهو ما لا تستطيع أي مجموعة بيانات حقيقية واحدة أن تُظهره. تُسحب قيم $x$ مرة واحدة لكل بذرة عشوائية (Seed) ثم تبقى ثابتة؛ ولا تعيد الأزرار سحب شيء سوى الأخطاء، تمامًا كما في نموذج $x$ الثابتة في @sec-model. وتحريك منزلقَي $\beta_1$ و$\sigma$ يُبقي الأخطاء المعيارية نفسها، فترى أثر التغيير وحده؛ ولا يسحب أخطاء جديدة إلا الزر "New sample". واجهة التطبيق باللغة الإنجليزية.
+
+::: {.content-visible when-format="html"}
+```{=html}
+<iframe src="../../site-apps/01-simple-regression/" width="100%"
+        height="760" style="border: 1px solid #dee2e6;" dir="ltr"
+        title="Interactive app: fit, intervals and sampling variability"
+        loading="lazy"></iframe>
+```
+
+[افتح التطبيق في نافذة جديدة](https://ammar-homaida-statistics.github.io/applied-regression-lessons/site-apps/01-simple-regression/){target="_blank"}. يعمل التطبيق بالكامل داخل متصفحك؛ ويستغرق التشغيل الأول 10–30 ثانية.
+:::
+
+::: {.content-visible when-format="pdf"}
+![التطبيق بإعداداته الافتراضية (البذرة 2026، $n = 50$، $\beta_1 = 1$، $\sigma = 2$، $x_0 = 8$، 95%)، بعد نقرة واحدة على "Repeat 200 samples". تتفق التقديرات والفترات مع مخرجات شيفرة R في نهاية هذا القسم.](../../shared/images/app-01-simple-regression.png){#fig-app width="100%" fig-alt="لقطة شاشة لتطبيق الدرس 1: أدوات التحكم على اليسار؛ وعلى اليمين رسم الانتشار مع الخط المقدَّر والخط الحقيقي ونطاقَي الثقة والتنبؤ؛ وجداول التقديرات والفترات أسفل الرسم."}
+
+```{=latex}
+\begin{center}
+\begin{minipage}[c]{0.22\textwidth}
+\includegraphics[width=\linewidth]{../../shared/images/qr-01-simple-regression.png}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.74\textwidth}
+يعمل التطبيق في متصفح الويب دون حاجة إلى تثبيت أي شيء. امسح رمز QR بالهاتف، أو افتح
+\foreignlanguage{english}{\url{https://ammar-homaida-statistics.github.io/applied-regression-lessons/site-apps/01-simple-regression/}}.
+ويستغرق التشغيل الأول 10--30 ثانية.
+\end{minipage}
+\end{center}
+```
+:::
+
+**ما الذي تجرّبه.**
+
+- **زِد $n$.** يضيق نطاق الثقة للمتوسط مقتربًا من الخط المقدَّر، لكن نطاق التنبؤ يستقر عند نصف عرض يقارب $1.96\,\sigma$ (@sec-prediction).
+- **حرّك $x_0$ بعيدًا عن مركز قيم $x$.** تتسع الفترتان كلتاهما. وخارج مدى البيانات، $0 \le x \le 10$ (*الاستكمال الخارجي*)، تتسعان أكثر، ولا تصحّان إلا إذا ظل الخط المستقيم صالحًا هناك.
+- **زِد $\sigma$.** تتسع كل النطاقات وتنخفض $R^2$، لكن الخط المقدَّر يظل يتبعثر حول الخط الحقيقي دون خطأ منتظم (@sec-properties).
+- **انقر "New sample" عدة مرات.** يتحرك الخط المقدَّر حول الخط الحقيقي؛ وهذه الحركة هي تغيّر المعاينة الذي يقيسه $\operatorname{se}(\hat\beta_1)$.
+- **انقر "Repeat 200 samples".** يعرض التطبيق نسبة فترات الثقة الـ 200 لـ $\beta_1$ التي تحتوي على $\beta_1$ الحقيقية. وينبغي أن تكون قريبة من المستوى الاسمي، بزيادة أو نقصان نحو 1.5 نقطة مئوية بسبب خطأ مونت كارلو (Monte Carlo) عند 95%.
+
+**إعادة إنتاج العرض الافتراضي للتطبيق.** يعرض التطبيق بإعداداته الافتراضية البيانات والأعداد نفسها التي تنتجها الشيفرة أدناه بالضبط، فيمكنك التحقق من كل عدد يظهر على الشاشة.
+
+```{r}
+#| label: app-defaults
+set.seed(2026)                    # app default seed
+n_app  <- 50                      # sample size
+beta0  <- 2                       # true intercept
+beta1  <- 1                       # true slope
+sigma  <- 2                       # error standard deviation
+x0_app <- 8                       # point for the intervals
+
+x_app <- runif(n_app, 0, 10)      # drawn once, then held fixed
+y_app <- beta0 + beta1 * x_app + rnorm(n_app, 0, sigma)
+
+fit_app <- lm(y_app ~ x_app)
+new_app <- data.frame(x_app = x0_app)
+round(coef(fit_app), 4)
+ci_app <- predict(fit_app, new_app, interval = "confidence")
+pi_app <- predict(fit_app, new_app, interval = "prediction")
+round(rbind(confidence = ci_app[1, ],
+            prediction = pi_app[1, ]), 4)
+```
+
+```{r}
+#| label: app-defaults-check
+#| include: false
+# Hidden check: the course function used by the app generates the same data.
+set.seed(2026)
+x_chk <- runif(50, 0, 10)
+y_chk <- slr_simulate_y(x_chk, beta0 = 2, beta1 = 1, sigma = 2)
+stopifnot(identical(x_chk, x_app), identical(y_chk, y_app))
+# ... and so does the app's own data function (shared/R/slr.R).
+smp_chk <- slr_app_sample(seed = 2026, n = 50, sample_id = 0)
+stopifnot(identical(smp_chk$x, x_app),
+          identical(slr_app_y(smp_chk, 2, 1, 2), y_app))
+```
+
+## الصيغ الأساسية {#sec-key-formulas}
+
+::: {.callout-tip}
+## الصيغ الأساسية: الانحدار الخطي البسيط
+
+**النموذج.** $Y_i = \beta_0 + \beta_1 x_i + \varepsilon_i$، مع $\operatorname{E}(\varepsilon_i) = 0$، و$\operatorname{Var}(\varepsilon_i) = \sigma^2$، وأخطاء غير مترابطة (وطبيعية للاستدلال الدقيق).
+
+**التقديرات.** $S_{xx} = \sum (x_i - \bar x)^2$، $S_{xy} = \sum (x_i - \bar x)(y_i - \bar y)$،
+$$\hat\beta_1 = \frac{S_{xy}}{S_{xx}}, \qquad \hat\beta_0 = \bar y - \hat\beta_1 \bar x .$$
+
+**الخصائص.** $\operatorname{E}(\hat\beta_j) = \beta_j$، $\operatorname{Var}(\hat\beta_1) = \sigma^2/S_{xx}$، $\operatorname{Var}(\hat\beta_0) = \sigma^2(1/n + \bar x^2/S_{xx})$، $\operatorname{Cov}(\hat\beta_0, \hat\beta_1) = -\bar x \sigma^2 / S_{xx}$.
+
+**تباين الخطأ.** $s^2 = \mathrm{SSE}/(n-2)$، $\operatorname{E}(s^2) = \sigma^2$.
+
+**التوفيق.** $\mathrm{SST} = \mathrm{SSR} + \mathrm{SSE}$، $R^2 = \mathrm{SSR}/\mathrm{SST} = r^2$.
+
+**الاستدلال على الميل.** $T = (\hat\beta_1 - \beta_1)/(s/\sqrt{S_{xx}}) \sim t_{n-2}$؛ فترة الثقة: $\hat\beta_1 \pm t_{n-2,\,1-\alpha/2}\, s/\sqrt{S_{xx}}$.
+
+**عند $x_0$** (حيث $\hat y_0 = \hat\beta_0 + \hat\beta_1 x_0$ و$h_0 = 1/n + (x_0 - \bar x)^2/S_{xx}$):
+$$
+\begin{aligned}
+\mu_0:\quad & \hat y_0 \pm t_{n-2,\,1-\alpha/2}\, s\sqrt{h_0}, \\
+Y_0:\quad & \hat y_0 \pm t_{n-2,\,1-\alpha/2}\, s\sqrt{1 + h_0} .
+\end{aligned}
+$$
+(السطر الأول: فترة الثقة للاستجابة المتوسطة $\mu_0$؛ السطر الثاني: فترة التنبؤ بمشاهدة جديدة $Y_0$.)
+:::
+
+## التمارين {#sec-exercises}
+
+::: {.content-visible when-format="html"}
+الحلول مع شيفرة R الكاملة: [حلول الدرس 1](../solutions/01-simple-regression.qmd).
+:::
+
+::: {.content-visible when-format="pdf"}
+الحلول مع شيفرة R الكاملة: <https://ammar-homaida-statistics.github.io/applied-regression-lessons/ar/solutions/01-simple-regression.html>
+:::
+
+استخدم R الأساسية وحدها. وكلما حسبت شيئًا يدويًا، تحقّق منه بمقارنته بـ `lm()` أو `confint()` أو `predict()`.
+
+**التمرين 1 (متطابقتان وراء $s^2$).** استخدم @sec-properties نتيجتين دون برهان.
+
+(أ) أثبت أن $\mathrm{SSE} = S_{yy} - \hat\beta_1^2 S_{xx}$. *تلميح:* اكتب $e_i = (y_i - \bar y) - \hat\beta_1 (x_i - \bar x)$.
+
+(ب) في ظل A1–A3، أثبت أن $\operatorname{E}(S_{yy}) = (n-1)\sigma^2 + \beta_1^2 S_{xx}$. *تلميح:* $Y_i - \bar Y = \beta_1 (x_i - \bar x) + (\varepsilon_i - \bar\varepsilon)$.
+
+(ج) تحقّق من (أ) عدديًا على بيانات `cars`، ومن (ب) بالمحاكاة.
+
+**التمرين 2 (إحصاءة $t$ لا تعتمد إلا على $r$ و$n$).**
+
+(أ) أثبت أن إحصاءة اختبار $H_0\colon \beta_1 = 0$ يمكن كتابتها على الصورة $t = r\sqrt{n-2}\,/\sqrt{1 - r^2}$، حيث $r$ معامل الارتباط في العينة. *تلميح:* استخدم الجزء (أ) من التمرين 1 و‌@eq-r2-r.
+
+(ب) أوجد أصغر قيمة لـ $|r|$ تعطي قيمة احتمالية ذات طرفين أقل من 0.05 عندما $n = 5$ وعندما $n = 100$. ماذا تقول هذه المقارنة عن الفرق بين ميل *دالّ إحصائيًا* وعلاقة خطية *قوية*؟
+
+**التمرين 3 (حساب يدوي).** لدينا المشاهدات الخمس
+
+| $x$ | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| $y$ | 2 | 4 | 5 | 4 | 5 |
+
+(أ) باستخدام آلة حاسبة فقط، احسب $\bar x$ و$\bar y$ و$S_{xx}$ و$S_{xy}$ و$\hat\beta_0$ و$\hat\beta_1$، والقيم المقدَّرة والبواقي. وتحقّق من أن البواقي تحقق القيدين في @eq-resid-constraints.
+
+(ب) احسب SSE و$s^2$ و$R^2$ و$\operatorname{se}(\hat\beta_1)$ وإحصاءة $t$ لاختبار $H_0\colon \beta_1 = 0$ وفترة ثقة 95% لـ $\beta_1$، مستخدمًا $t_{3,\,0.975} = 3.182$. هل يختلف الميل عن 0 اختلافًا دالًّا عند مستوى 5%؟
+
+(ج) تبدو $R^2$ كبيرة نسبيًا، ومع ذلك لا يرفض الاختبار $H_0$. فسّر السبب مستعينًا بالتمرين 2.
+
+(د) تحقّق من كل نتائجك بلغة R.
+
+**التمرين 4 (متوسط الوزن والطول، بيانات `women`).** تعطي بيانات `women` المرفقة مع R متوسط وزن (بالرطل) النساء الأمريكيات اللواتي تتراوح أعمارهن بين 30 و39 عامًا عند 15 طولًا (بالبوصة).
+
+(أ) وفّق انحدار الوزن على الطول. فسّر $\hat\beta_1$ بالرطل لكل بوصة وبالكيلوغرام لكل سنتيمتر (1 بوصة = 2.54 سم، 1 رطل = 0.45359237 كغ).
+
+(ب) هل للحد الثابت معنى مفيد هنا؟ علّل.
+
+(ج) اذكر قيمة $R^2$. ثم ارسم البواقي مقابل الطول. ما النمط الذي تراه، وماذا يقول عن الحكم على الانحدار بقيمة $R^2$ وحدها (@sec-fit)؟
+
+**التمرين 5 (فترات لبيانات `women`: بماذا نتنبأ؟).**
+
+(أ) احسب فترة الثقة 95% للاستجابة المتوسطة وفترة التنبؤ 95% عند طول 66 بوصة، مستخدمًا @eq-ci-mean و‌@eq-pi. وتحقّق من كلتيهما بـ `predict()`.
+
+(ب) اقرأ صفحة المساعدة `?women`. كل صف متوسطٌ لعدد كبير من النساء. ما الكمية الجديدة التي تشير إليها فترة التنبؤ في (أ)؟ وهل تستطيع هذه البيانات أن تعطي فترة تنبؤ لوزن امرأة *واحدة* طولها 66 بوصة؟ علّل.
+
+(ج) مستعينًا بإجابتك عن التمرين 4(ج)، اذكر سببًا آخر للحذر من الفترتين كلتيهما.
+
+**التمرين 6 (تغطية فترة الميل، بالمحاكاة).** خذ $n = 50$، واسحب $x_1, \ldots, x_n$ مرة واحدة من $U(0, 10)$ بعد `set.seed(2026)` وأبقِها ثابتة. ولتكن $\beta_0 = 2$ و$\beta_1 = 1$.
+
+(أ) مع أخطاء طبيعية و$\sigma = 2$، حاكِ 1000 عينة، واحسب في كلٍّ منها فترة الثقة 95% لـ $\beta_1$ (@eq-ci-b1)، وسجّل نسبة الفترات التي تحتوي على $\beta_1$. هل النتيجة متسقة مع 0.95، بالنظر إلى الخطأ المعياري لمونت كارلو $\sqrt{0.95 \times 0.05/1000}$؟
+
+(ب) كرّر (أ) مع $\sigma_i = 0.4\,x_i$، بحيث يُخَلّ بالافتراض A2 (يبقى متوسط $\sigma_i$ قريبًا من 2).
+
+(ج) في الحالة (ب)، احسب الانحراف المعياري الدقيق لـ $\hat\beta_1$، أي $\sqrt{\sum k_i^2 \sigma_i^2}$ (@sec-properties)، وقارنه بمتوسط الخطأ المعياري المقدَّر عبر العينات الـ 1000. واستخدم المقارنة لتفسير التغطية التي وجدتها في (ب).
+
+**التمرين 7 (اختيار قيم $x$).** يمكنك أخذ $n = 10$ مشاهدات، مع $x$ في أي موضع من $[0, 10]$.
+
+(أ) يستخدم التصميم A عشر قيم متساوية التباعد من 0 إلى 10. ويضع التصميم B خمس مشاهدات عند 0 وخمسًا عند 10. احسب $\operatorname{Var}(\hat\beta_1)/\sigma^2$ لكل تصميم. أيهما أدق، وبأي معامل؟
+
+(ب) أثبت أن التصميم B يجعل $S_{xx}$ أكبر ما يمكن بين كل التصاميم التي فيها $n = 10$ و$x_i \in [0, 10]$. *تلميح:* عندما $x \in [0, 10]$ يكون $x^2 \le 10x$.
+
+(ج) لماذا يندر استخدام التصميم B عمليًا؟ احسب $\operatorname{Var}(\hat\beta_1)/\sigma^2$ للتصميم الوسط الذي فيه أربع مشاهدات عند 0 واثنتان عند 5 وأربع عند 10، وقارنه بالتصميمين A وB.
+
+## مسرد المصطلحات {#sec-glossary}
+
+```{r}
+#| label: tbl-glossary
+#| tbl-cap: "المصطلحات الواردة في الدرس 1 بالعربية والإنجليزية والتركية."
+#| echo: false
+g <- read.csv("../../shared/glossary.csv", fileEncoding = "UTF-8",
+              stringsAsFactors = FALSE)
+g <- g[g$lesson == 1, c("term_ar", "term_en", "term_tr")]
+# Column widths follow the visible text (set before wrapping)
+w <- pmax(sapply(g, function(z) max(nchar(z))), 7)
+# English/Turkish cells are set left-to-right (else brackets flip)
+ltr <- if (knitr::is_latex_output()) {
+  function(z) paste0("\\foreignlanguage{english}{", z, "}")
+} else {
+  function(z) paste0('<span dir="ltr">', z, "</span>")
+}
+g$term_en <- ltr(g$term_en)
+g$term_tr <- ltr(g$term_tr)
+names(g) <- c("العربية", "English", "Türkçe")
+tab <- knitr::kable(g, row.names = FALSE)
+tab[2] <- paste0("|", paste0(":", strrep("-", w), collapse = "|"), "|")
+tab
+```
+
+## المراجع {#sec-references}
+
+::: {lang="en" dir="ltr"}
+- Anscombe, F. J. (1973). Graphs in statistical analysis. *The American Statistician*, 27(1), 17–21. <https://doi.org/10.1080/00031305.1973.10478966>
+- Ezekiel, M. (1930). *Methods of Correlation Analysis*. Wiley. (Original source of the `cars` data, as cited in R's help page `?cars`.)
+- Montgomery, D. C., Peck, E. A., & Vining, G. G. (2021). *Introduction to Linear Regression Analysis* (6th ed.). Wiley.
+- R Core Team (2025). *R: A Language and Environment for Statistical Computing*. R Foundation for Statistical Computing, Vienna, Austria. <https://www.R-project.org/>
+- Weisberg, S. (2014). *Applied Linear Regression* (4th ed.). Wiley.
+:::
