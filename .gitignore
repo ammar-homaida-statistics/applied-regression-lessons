@@ -13,6 +13,8 @@
 /ar/**/*.html
 /en/**/*.pdf
 /ar/**/*.pdf
+/tr/**/*.html
+/tr/**/*.pdf
 
 # Generated app files
 /site-apps/

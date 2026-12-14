@@ -1,0 +1,685 @@
+---
+title: "1. Ders. Basit doğrusal regresyon: tahmin ve çıkarsama"
+author: "Ammar Homaida"
+format:
+  html: default
+  pdf: default
+---
+
+::: {.callout-note}
+## Öğrenme hedefleri
+
+Bu dersin sonunda şunları yapabileceksiniz:
+
+1. Basit doğrusal regresyon modelini ve varsayımlarını ifade etmek; $\beta_0$ ve $\beta_1$ parametrelerini bağlam içinde yorumlamak.
+2. En küçük kareler tahmin edicileri $\hat\beta_1 = S_{xy}/S_{xx}$ ve $\hat\beta_0 = \bar y - \hat\beta_1 \bar x$ ifadelerini türetmek, bunları elle ve R ile hesaplamak ve `lm()` sonuçlarıyla karşılaştırmak.
+3. Tahmin edicilerin yansız olduğunu göstermek, $\operatorname{Var}(\hat\beta_1) = \sigma^2/S_{xx}$ ifadesini türetmek, $\sigma^2$ parametresini $s^2 = \mathrm{SSE}/(n-2)$ ile tahmin etmek ve $n-2$ böleninin nedenini açıklamak; $\mathrm{SST} = \mathrm{SSR} + \mathrm{SSE}$ ayrışımını elde etmek ve $R^2$ değerini sınırlılıklarıyla birlikte yorumlamak.
+4. $t_{n-2}$ dağılımını kullanarak $H_0\colon \beta_1 = 0$ hipotezini test etmek ve $\beta_1$ için bir güven aralığı oluşturmak; her ikisini de yorumlamak.
+5. $x_0$ noktasındaki ortalama yanıt için güven aralığını yeni bir gözlem için öngörü aralığından ayırt etmek, her ikisini hesaplamak ve $n$ büyüdükçe öngörü aralığının genişliğinin neden sıfıra inmediğini açıklamak.
+:::
+
+*Not.* R kodu ve çıktıları İngilizcedir. R çıktısıyla tutarlılık için bu derste ondalık ayırıcı olarak nokta kullanılmıştır (örneğin 0.05).
+
+```{r}
+#| label: setup
+#| include: false
+# Hidden: course functions for internal checks only. All code shown
+# to students is base R and runs in a fresh R session.
+source("../../shared/R/slr.R")
+```
+
+## Sezgi {#sec-intuition}
+
+Regresyon basit bir soruyu yanıtlar: *açıklayıcı değişken $x$ değiştikçe, yanıt değişkeni $Y$'nin ortalama değeri nasıl değişir?* @fig-cars klasik bir örneği gösterir: R ile birlikte gelen `cars` verisi, 1920'lerde kaydedilmiş 50 otomobilin hızını (mil/saat, mph) ve durmak için gereken mesafeyi (ayak, ft) içerir. Daha hızlı giden otomobillerin durmak için açıkça daha uzun bir mesafeye ihtiyaç duyduğu ve noktaların artan bir eğilim etrafında dağıldığı görülmektedir.
+
+```{r}
+#| label: fig-cars
+#| fig-cap: "`cars` verisi için hıza karşı durma mesafesi ve en küçük kareler doğrusu. Dikey çizgi parçaları artıkları gösterir."
+#| fig-width: 6
+#| fig-height: 4
+fit_cars <- lm(dist ~ speed, data = cars)
+plot(dist ~ speed, data = cars, pch = 19, col = "grey40",
+     xlab = "Speed (mph)", ylab = "Stopping distance (ft)")
+abline(fit_cars, col = "steelblue", lwd = 2)
+segments(cars$speed, cars$dist, cars$speed, fitted(fit_cars),
+         col = "firebrick", lty = 3)
+```
+
+Eğilimi bir doğru özetler. Herhangi bir aday doğru $y = b_0 + b_1 x$ için, gözlenen bir noktanın doğruya olan dikey uzaklığı, $y_i - (b_0 + b_1 x_i)$, o noktayı bu doğruyla betimlediğimizde yaptığımız hatadır. Uzaklıkları *dikey* olarak ölçeriz, çünkü amaç $x$ verildiğinde $Y$'yi betimlemektir; $Y$ verildiğinde $x$'i değil.
+
+Tek bir doğru seçebilmek için toplam hatanın tek bir ölçüsüne ihtiyaç vardır. **En küçük kareler** yöntemi, dikey uzaklıkların *kareleri toplamını* en küçük yapan doğruyu seçer. Kare almak tek olası seçenek değildir (mutlak uzaklıkların toplamını en küçük yapmak, aykırı noktalara daha az duyarlı olan *en küçük mutlak sapmalar* yöntemini verir), ancak onu standart başlangıç noktası yapan üç avantajı vardır: en küçük yapan çözüm basit, kapalı bir biçime sahiptir; yöntem doğrudan varyanslarla ilişkilidir, bu nedenle istatistiksel özellikleri kolayca türetilir; ve hatalar normal dağıldığında en çok olabilirlik yöntemiyle çakışır.
+
+## Model ve varsayımları {#sec-model}
+
+$n$ adet $(x_1, y_1), \ldots, (x_n, y_n)$ çifti gözlenir. **Basit doğrusal regresyon modeli**
+
+$$
+Y_i = \beta_0 + \beta_1 x_i + \varepsilon_i, \qquad i = 1, \ldots, n,
+$$ {#eq-model}
+
+biçimindedir. Burada $\beta_0$ (sabit terim) ve $\beta_1$ (eğim) bilinmeyen parametreler, $\varepsilon_i$ ise rastgele bir hatadır. $x_i$ değerleri **sabit** kabul edilir (bilinen sabitler olarak ya da, eşdeğer biçimde, gözlenen $x$ değerlerine koşullu olarak); tüm rastgelelik hatalarda, dolayısıyla $Y_i$ değerlerindedir.
+
+Varsayımlar hatalar hakkında, dolayısıyla verilerin nasıl üretildiği hakkında ifadelerdir. Her birinin açık bir anlamı, belirli bir rolü ve sağlanmadığında belirli bir sonucu vardır.
+
+**A1 (doğru ortalama).** Her $i$ için $\operatorname{E}(\varepsilon_i) = 0$; böylece $\operatorname{E}(Y_i) = \beta_0 + \beta_1 x_i$ olur. Bu varsayım, $Y$'nin *ortalamasının* $x$'e nasıl bağlı olduğunu bir doğrunun doğru biçimde betimlediğini söyler: $x$'in her değerinde hataların ortalaması sıfırdır ve geriye sistematik bir parça kalmaz. Gerçek ilişki eğriselse, hatalar $x$'in bazı değerlerinde pozitif, bazılarında negatif olur ve tahminler yanlış doğruyu betimler. `cars` verisi için temkinli olmanın fiziksel bir nedeni vardır: fren mesafesi kabaca hızın *karesiyle* artar, bu nedenle bir doğru ortalamayı ancak yaklaşık olarak betimleyebilir. A1'in artıkların ortalaması alınarak kontrol edilemeyeceğine dikkat edin, çünkü artıkların toplamı yapı gereği sıfırdır (@eq-resid-constraints); bu varsayım artık grafiğinde örüntü aranarak kontrol edilir (5. Ders).
+
+**A2 (sabit varyans ya da eş varyanslılık).** Her $i$ için $\operatorname{Var}(\varepsilon_i) = \sigma^2$: $Y$'nin doğru etrafındaki saçılımı $x$'in tüm değerlerinde aynıdır. Varyans $x$ ile değişirse (*değişen varyans*), en küçük kareler tahminleri yansız kalır, ancak varyans formülleri (@sec-properties) geçersiz olur; bu nedenle standart hatalar, testler ve aralıklar güvenilmez hâle gelir ve en küçük kareler artık en kesin doğrusal yansız yöntem değildir. @fig-cars, durma mesafelerinin yayılımının hızla birlikte arttığını düşündürmektedir.
+
+**A3 (ilişkisiz hatalar).** $i \neq j$ için $\operatorname{Cov}(\varepsilon_i, \varepsilon_j) = 0$: bir gözlemin hatasını bilmek, başka bir gözlemin hatası hakkında hiçbir bilgi vermez. Bu varsayım genellikle zaman içinde toplanan verilerde (zaman serileri), aynı birim üzerindeki tekrarlı ölçümlerde ve hastanelerdeki hastalar gibi kümelenmiş verilerde sağlanmaz. Tahminler yansız kalır, ancak olağan standart hatalar yanlıştır, çoğu zaman gereğinden küçüktür; bu da sonuçların olduğundan daha kesin görünmesine yol açar.
+
+**A4 (normallik).** $\varepsilon_1, \ldots, \varepsilon_n$ bağımsızdır ve $N(0, \sigma^2)$ dağılımına uyar. A1–A3 ile birlikte bu varsayım verilerin tüm dağılımını belirler. *Kesin* $t$-testleri ve aralıklar (@sec-inference ve @sec-prediction) için gereklidir. $\beta_0$ ve $\beta_1$ hakkındaki çıkarsamada normallikten ılımlı sapmaların büyük örneklemlerde etkisi azdır; öngörü aralıklarında ise her örneklem büyüklüğünde önemlidir (@sec-prediction).
+
+**$x$'in rolü.** $x_i$ değerlerini sabit kabul etmek, bunların hatasız ölçüldüğünü de varsayar. $x$ rastgele ölçüm hatasıyla kaydedilirse, en küçük kareler eğimi, örneklem ne kadar büyük olursa olsun sıfıra doğru yanlıdır (*zayıflama*).
+
+| Varsayım | Gerekli olduğu yer | Sağlanmazsa |
+|:-----------|:-----------|:------------|
+| A1 doğru ortalama | Yansız $\hat\beta_0, \hat\beta_1$; sonraki tüm sonuçlar | Tahminler yanlış doğruyu betimler; artık grafiğinde örüntü görülür |
+| A2 sabit varyans | Varyans formülleri; Gauss–Markov; $t$-testleri ve aralıklar | Tahminler yine yansızdır; standart hatalar, testler ve aralıklar güvenilmez |
+| A3 ilişkisiz hatalar | Varyans formülleri; Gauss–Markov; $t$-testleri ve aralıklar | Tahminler yine yansızdır; standart hatalar genellikle gereğinden küçük |
+| A4 normallik | Kesin $t$-testleri ve aralıklar; öngörü aralıkları | Eğim çıkarsaması büyük $n$ için yaklaşık olarak geçerlidir; öngörü aralıklarının kapsama olasılığı yanlış olabilir |
+
+: Basit doğrusal regresyon modelinin varsayımları, her birinin neden gerekli olduğu ve sağlanmadığında ortaya çıkan sonuç. {#tbl-assumptions}
+
+A1–A3 varsayımları tahmin için yeterlidir (@sec-ls ve @sec-properties). A4 varsayımı yalnızca *kesin* $t$ tabanlı çıkarsama için gereklidir (@sec-inference ve @sec-prediction).
+
+**Parametrelerin yorumu.** $\beta_1$, $x$ bir birim arttığında $Y$'nin *ortalamasındaki* değişimdir. $\beta_0$, $x = 0$ olduğunda $Y$'nin ortalamasıdır; ancak $x = 0$ veri aralığının içinde ya da ona yakınsa yararlı bir anlam taşır. `cars` örneğinde hızı 0 olan otomobil yoktur (en küçük hız 4 mph), bu nedenle sabit terim fiziksel bir durma mesafesi olarak okunmamalıdır. Son olarak, regresyon eğimi bir ilişkiyi betimler: ancak tasarım (örneğin rastgeleleştirilmiş bir deney) bunu desteklediğinde nedensel bir anlam taşır.
+
+## En küçük kareler tahmini {#sec-ls}
+
+En küçük kareler ölçütünü tanımlayalım:
+
+$$
+S(b_0, b_1) = \sum_{i=1}^{n} \bigl(y_i - b_0 - b_1 x_i\bigr)^2 .
+$$
+
+Her iki kısmi türevi sıfıra eşitlemek **normal denklemleri** verir:
+
+$$
+\sum_{i=1}^{n} \bigl(y_i - b_0 - b_1 x_i\bigr) = 0, \qquad
+\sum_{i=1}^{n} x_i \bigl(y_i - b_0 - b_1 x_i\bigr) = 0 .
+$$ {#eq-normal}
+
+Şu gösterimi kullanırız:
+
+$$
+S_{xx} = \sum_{i=1}^{n} (x_i - \bar x)^2, \qquad
+S_{xy} = \sum_{i=1}^{n} (x_i - \bar x)(y_i - \bar y), \qquad
+S_{yy} = \sum_{i=1}^{n} (y_i - \bar y)^2 .
+$$
+
+Birinci normal denklem $b_0 = \bar y - b_1 \bar x$ sonucunu verir. Bu ifade ikinci denklemde yerine konur ve $\sum x_i (y_i - \bar y) = S_{xy}$ ile $\sum x_i (x_i - \bar x) = S_{xx}$ eşitlikleri kullanılırsa $S_{xy} = b_1 S_{xx}$ elde edilir. Dolayısıyla $S_{xx} > 0$ olması koşuluyla ($x$ değerlerinin hepsi eşit değilse)
+
+$$
+\hat\beta_1 = \frac{S_{xy}}{S_{xx}}, \qquad \hat\beta_0 = \bar y - \hat\beta_1 \bar x .
+$$ {#eq-ls}
+
+Bu durağan nokta tek minimumdur: $S$, $b_0$ ve $b_1$ değişkenlerinin ikinci dereceden bir fonksiyonudur ve Hessian matrisi $2\begin{pmatrix} n & \sum x_i \\ \sum x_i & \sum x_i^2 \end{pmatrix}$, pozitif köşegen elemanlara ve $4 n S_{xx} > 0$ determinantına sahiptir; bu nedenle pozitif tanımlıdır.
+
+**Tahmin edilen değerler** $\hat y_i = \hat\beta_0 + \hat\beta_1 x_i$, **artıklar** ise $e_i = y_i - \hat y_i$ biçimindedir. Normal denklemler (@eq-normal) doğrudan şunu söyler:
+
+$$
+\sum_{i=1}^{n} e_i = 0, \qquad \sum_{i=1}^{n} x_i e_i = 0 ,
+$$ {#eq-resid-constraints}
+
+$\hat\beta_0$ formülü de en küçük kareler doğrusunun her zaman $(\bar x, \bar y)$ noktasından geçtiğini gösterir.
+
+**Eğimin eşdeğer biçimleri.** $\hat\beta_1$ tahmin edicisi birkaç farklı biçimde yazılabilir. Her biri farklı bir kavrayış sağlar ve hepsi aynı sayıyı verir.
+
+1. *Yalnızca $x$'in merkezlenmesi yeterlidir.* $\sum (x_i - \bar x)\bar y = 0$ olduğundan
+   $$\hat\beta_1 = \frac{\sum (x_i - \bar x)\, y_i}{S_{xx}} .$$
+2. *Hesaplama biçimi.* Toplamlar açılırsa
+   $$\hat\beta_1 = \frac{n \sum x_i y_i - \sum x_i \sum y_i}{n \sum x_i^2 - \left(\sum x_i\right)^2}$$
+   elde edilir. Bu biçim birkaç toplamdan elle hesaplama için uygundur, ancak birbirine çok yakın iki büyük sayının farkını alır ve $x$ değerleri büyük olduğunda bilgisayarda doğruluk kaybına yol açar. Yazılımlar bunun yerine merkezlenmiş toplamları ya da matris yöntemlerini kullanır.
+3. *Korelasyon biçimi.* $\hat\beta_1 = r\, s_y / s_x$; burada $r$ örneklem korelasyonudur (@sec-fit, @eq-r2-r). Eğim, standart sapma birimlerinden $x$'in birimi başına $y$ birimlerine yeniden ölçeklenmiş korelasyondur.
+4. *Merkezden geçen eğimlerin ağırlıklı ortalaması.* $x_i \neq \bar x$ olan her nokta için, noktayı $(\bar x, \bar y)$ ile birleştiren doğrunun eğimi $(y_i - \bar y)/(x_i - \bar x)$ olur. Bu durumda
+   $$\hat\beta_1 = \sum_{i:\, x_i \neq \bar x} w_i \, \frac{y_i - \bar y}{x_i - \bar x}, \qquad w_i = \frac{(x_i - \bar x)^2}{S_{xx}}, \qquad \sum w_i = 1 .$$
+   $x$ yönünde ortalamadan uzak noktalar en büyük ağırlıkları alır; tek bir uç $x$ değerinin uyumu belirleyebilmesinin nedeni budur (@sec-fit, Anscombe dörtlüsünün 4. veri kümesi).
+5. *Tüm ikili eğimlerin ağırlıklı ortalaması.* $x_i \neq x_j$ olan her nokta çifti için $b_{ij} = (y_j - y_i)/(x_j - x_i)$ olsun. Bu durumda
+   $$\hat\beta_1 = \frac{\sum_{i<j} (x_j - x_i)^2 \, b_{ij}}{\sum_{i<j} (x_j - x_i)^2}$$
+   olur, çünkü $\sum_{i<j} (x_j - x_i)(y_j - y_i) = n S_{xy}$ ve $\sum_{i<j} (x_j - x_i)^2 = n S_{xx}$ eşitlikleri geçerlidir. $x$ yönünde birbirinden uzak olan çiftler eğimi daha güvenilir biçimde belirler ve daha fazla ağırlık alır.
+
+Aşağıdaki kod, `cars` verisi için tüm biçimleri hesaplar ve `lm()` sonucuyla aynı olduklarını kontrol eder.
+
+```{r}
+#| label: slope-forms
+x <- cars$speed
+y <- cars$dist
+n <- length(x)
+Sxx <- sum((x - mean(x))^2)
+Sxy <- sum((x - mean(x)) * (y - mean(y)))
+
+b1_definition  <- Sxy / Sxx
+b1_centred_x   <- sum((x - mean(x)) * y) / Sxx
+b1_computation <- (n * sum(x * y) - sum(x) * sum(y)) /
+                  (n * sum(x^2) - sum(x)^2)
+b1_correlation <- cor(x, y) * sd(y) / sd(x)
+
+# weighted average of slopes through (mean(x), mean(y))
+w    <- (x - mean(x))^2 / Sxx
+keep <- x != mean(x)
+slopes_c  <- (y[keep] - mean(y)) / (x[keep] - mean(x))
+b1_centre <- sum(w[keep] * slopes_c)
+
+# weighted average of all pairwise slopes
+pairs <- combn(n, 2)            # all pairs i < j
+dx <- x[pairs[2, ]] - x[pairs[1, ]]
+dy <- y[pairs[2, ]] - y[pairs[1, ]]
+ok <- dx != 0
+b1_pairwise <- sum(dx[ok]^2 * (dy[ok] / dx[ok])) / sum(dx^2)
+
+forms <- c(definition  = b1_definition,
+           centred_x   = b1_centred_x,
+           computation = b1_computation,
+           correlation = b1_correlation,
+           centre      = b1_centre,
+           pairwise    = b1_pairwise)
+b1_lm <- unname(coef(lm(dist ~ speed, data = cars))["speed"])
+stopifnot(all(abs(forms - b1_lm) < 1e-10))
+round(forms, 6)
+```
+
+## Tahmin edicilerin özellikleri {#sec-properties}
+
+**Yanıtlarda doğrusallık.** $k_i = (x_i - \bar x)/S_{xx}$ yazalım. $\sum (x_i - \bar x)\bar y = 0$ olduğundan
+
+$$
+\hat\beta_1 = \sum_{i=1}^{n} k_i Y_i, \qquad \text{burada} \quad
+\sum k_i = 0, \quad \sum k_i x_i = 1, \quad \sum k_i^2 = \frac{1}{S_{xx}} .
+$$
+
+**Yansızlık (A1).** $\operatorname{E}(\hat\beta_1) = \sum k_i (\beta_0 + \beta_1 x_i) = \beta_0 \sum k_i + \beta_1 \sum k_i x_i = \beta_1$ ve $\operatorname{E}(\hat\beta_0) = \operatorname{E}(\bar Y) - \bar x \beta_1 = \beta_0 + \beta_1 \bar x - \beta_1 \bar x = \beta_0$.
+
+**Varyanslar ve kovaryans (A1–A3).** $Y_i$ değerleri ilişkisiz olduğundan ve varyansları $\sigma^2$ olduğundan
+
+$$
+\operatorname{Var}(\hat\beta_1) = \sigma^2 \sum k_i^2 = \frac{\sigma^2}{S_{xx}} .
+$$ {#eq-var-b1}
+
+Ayrıca $\operatorname{Cov}(\bar Y, \hat\beta_1) = \sum_i \tfrac{1}{n} k_i \sigma^2 = 0$ olur. $\hat\beta_0 = \bar Y - \hat\beta_1 \bar x$ yazılırsa
+
+$$
+\operatorname{Var}(\hat\beta_0) = \sigma^2 \left( \frac{1}{n} + \frac{\bar x^2}{S_{xx}} \right), \qquad
+\operatorname{Cov}(\hat\beta_0, \hat\beta_1) = -\frac{\bar x \, \sigma^2}{S_{xx}}
+$$ {#eq-var-b0}
+
+elde edilir. @eq-var-b1, eğimin nasıl kesin biçimde tahmin edileceğini gösterir: daha fazla gözlem ve $x$ değerlerinin daha geniş yayılımı $S_{xx}$ değerini artırır. $\bar x > 0$ olduğunda negatif kovaryans sezgiseldir: gereğinden dik bir doğru, $(\bar x, \bar y)$ noktasından geçebilmek için gereğinden düşük bir sabit terime sahip olmalıdır.
+
+**Gauss–Markov teoremi.** A1–A3 altında, $Y_1, \ldots, Y_n$ cinsinden doğrusal ve yansız olan tüm tahmin ediciler arasında en küçük kareler tahmin edicileri en küçük varyansa sahiptir: bunlar *en iyi doğrusal yansız tahmin edicilerdir* (BLUE). Bunu 2. Derste matris biçiminde kanıtlayacağız. Teoremin *söylemediği* şeye dikkat edin: yanlı bir tahmin edici daha küçük bir hata kareler ortalamasına sahip olabilir. Bu gözlem, 7.–9. Derslerdeki büzülme tahmin edicilerinin çıkış noktasıdır.
+
+**$\sigma^2$ parametresinin tahmini.** Artık kareler toplamı $\mathrm{SSE} = \sum e_i^2$ ile gösterilir. Kısa bir hesap $\mathrm{SSE} = S_{yy} - \hat\beta_1^2 S_{xx}$ sonucunu verir. A1–A3 altında $\operatorname{E}(S_{yy}) = (n-1)\sigma^2 + \beta_1^2 S_{xx}$ ve $\operatorname{E}(\hat\beta_1^2) = \operatorname{Var}(\hat\beta_1) + \beta_1^2 = \sigma^2/S_{xx} + \beta_1^2$ olur. Dolayısıyla
+
+$$
+\operatorname{E}(\mathrm{SSE}) = (n-1)\sigma^2 + \beta_1^2 S_{xx} - \sigma^2 - \beta_1^2 S_{xx} = (n-2)\sigma^2 ,
+\qquad
+s^2 = \frac{\mathrm{SSE}}{n-2}
+$$ {#eq-s2}
+
+ifadesi $\sigma^2$ için yansız bir tahmin edicidir. $n-2$ böleninin basit bir yorumu vardır: $n$ artık, @eq-resid-constraints ile verilen iki doğrusal kısıtı sağlamak zorundadır, bu nedenle bunlardan yalnızca $n-2$ tanesi serbesttir. $s^2$ tahmin edicisinin $n - 2$ **serbestlik derecesine** sahip olduğunu söyleriz; tahmin edilen her parametre için bir serbestlik derecesi kaybedilir. $s = \sqrt{s^2}$ değerine *artık standart hatası* denir; @eq-var-b1 ve @eq-var-b0 içinde $\sigma$ yerine $s$ konulursa tahmini standart hatalar $\operatorname{se}(\hat\beta_1) = s/\sqrt{S_{xx}}$ ve $\operatorname{se}(\hat\beta_0) = s\sqrt{1/n + \bar x^2/S_{xx}}$ elde edilir.
+
+## Doğru verilere ne kadar iyi uyuyor? {#sec-fit}
+
+Yanıtların toplam değişkenliği, doğrunun açıkladığı bir parçaya ve bir artık parçaya ayrılır:
+
+$$
+\underbrace{\sum (y_i - \bar y)^2}_{\mathrm{SST}}
+= \underbrace{\sum (\hat y_i - \bar y)^2}_{\mathrm{SSR}}
++ \underbrace{\sum (y_i - \hat y_i)^2}_{\mathrm{SSE}} .
+$$ {#eq-anova}
+
+Burada SST toplam kareler toplamı, SSR regresyon kareler toplamı, SSE ise hata (artık) kareler toplamıdır. Çapraz terim $2\sum (\hat y_i - \bar y) e_i$ sıfırdır, çünkü $\hat y_i - \bar y = \hat\beta_1 (x_i - \bar x)$ ve @eq-resid-constraints gereği $\sum (x_i - \bar x) e_i = 0$ olur. Aynı ifade $\mathrm{SSR} = \hat\beta_1^2 S_{xx}$ sonucunu verir.
+
+**Belirlilik katsayısı**, açıklanan değişkenlik oranıdır:
+
+$$
+R^2 = \frac{\mathrm{SSR}}{\mathrm{SST}} = 1 - \frac{\mathrm{SSE}}{\mathrm{SST}}, \qquad 0 \le R^2 \le 1 .
+$$ {#eq-r2}
+
+Basit regresyonda $R^2$, örneklem korelasyonu $r = S_{xy}/\sqrt{S_{xx} S_{yy}}$ ile ilişkilidir:
+
+$$
+\hat\beta_1 = r \, \frac{s_y}{s_x}, \qquad R^2 = \frac{\hat\beta_1^2 S_{xx}}{S_{yy}} = \frac{S_{xy}^2}{S_{xx} S_{yy}} = r^2 .
+$$ {#eq-r2-r}
+
+Burada $s_x$ ve $s_y$, sırasıyla $x$ ve $y$ değişkenlerinin örneklem standart sapmalarıdır.
+
+**$R^2$ neyi söylemez?** $R^2$, noktaların uydurulan doğru etrafında ne kadar sıkı kümelendiğini ölçer; başka bir şeyi değil. Bir doğrunun uygun model olup olmadığını, varsayımların sağlanıp sağlanmadığını ya da birkaç noktanın uyumu belirleyip belirlemediğini göstermez. Ayrıca örneklemdeki $x$ aralığına bağlıdır: aynı ilişki $x$'in daha geniş bir aralığında gözlendiğinde daha büyük bir $R^2$ elde edilir.
+
+Anscombe dörtlüsünün dört veri kümesi (R ile birlikte gelen `anscombe` verisi) bunu somutlaştırır. Dördü de hemen hemen aynı uydurulmuş doğruyu ve aynı $R^2$ değerini verir (@tbl-anscombe), ancak @fig-anscombe grafikleri sırasıyla doğrusal bir ilişki, bir eğri, tek bir aykırı değerle bozulmuş bir doğru ve tek bir noktanın belirlediği bir eğim gösterir.
+
+```{r}
+#| label: tbl-anscombe
+#| tbl-cap: "Anscombe'un dört veri kümesi için en küçük kareler uyumları (her birinde n = 11)."
+anscombe_tab <- data.frame(Dataset = character(4), Intercept = 0,
+                           Slope = 0, R2 = 0)
+for (j in 1:4) {
+  x <- anscombe[[paste0("x", j)]]
+  y <- anscombe[[paste0("y", j)]]
+  b1 <- sum((x - mean(x)) * (y - mean(y))) / sum((x - mean(x))^2)
+  b0 <- mean(y) - b1 * mean(x)
+  r2 <- cor(x, y)^2
+  fit <- lm(y ~ x)                  # check the hand formulas
+  stopifnot(isTRUE(all.equal(unname(coef(fit)), c(b0, b1))),
+            isTRUE(all.equal(summary(fit)$r.squared, r2)))
+  anscombe_tab[j, ] <- list(as.character(j), b0, b1, r2)
+}
+# knitr::kable() formats the table; print(anscombe_tab) also works
+knitr::kable(anscombe_tab, digits = 3, align = "crrr",
+             format.args = list(nsmall = 3))
+```
+
+```{r}
+#| label: fig-anscombe
+#| fig-cap: "Anscombe dörtlüsü: en küçük kareler doğruları ve R² değerleri hemen hemen aynı olan dört veri kümesi."
+#| fig-width: 7
+#| fig-height: 5.5
+op <- par(mfrow = c(2, 2), mar = c(4, 4, 1.5, 1))
+for (j in 1:4) {
+  x <- anscombe[[paste0("x", j)]]; y <- anscombe[[paste0("y", j)]]
+  plot(x, y, pch = 19, col = "grey40",
+       xlim = c(3, 20), ylim = c(3, 13),
+       main = paste("Dataset", j), xlab = "x", ylab = "y")
+  abline(lm(y ~ x), col = "steelblue", lwd = 2)
+}
+par(op)
+```
+
+Çıkarılacak sonuç: veriyi her zaman grafikle inceleyin ve bir regresyonu asla yalnızca $R^2$ ile değerlendirmeyin.
+
+## Eğim hakkında çıkarsama {#sec-inference}
+
+Hipotez testi yapmak ve aralık oluşturmak için A4 varsayımını ekleriz. Bu durumda $\hat\beta_1 = \sum k_i Y_i$ bağımsız normal değişkenlerin doğrusal bir birleşimidir, bu nedenle
+
+$$
+\hat\beta_1 \sim N\!\left(\beta_1, \frac{\sigma^2}{S_{xx}}\right) .
+$$
+
+Ayrıca $(n-2)s^2/\sigma^2 \sim \chi^2_{n-2}$ olduğu ve $s^2$'nin $\hat\beta_1$'den bağımsız olduğu gösterilebilir (kanıt 3. Derste matris biçiminde verilecektir). İki sonuç birleştirilirse
+
+$$
+T = \frac{\hat\beta_1 - \beta_1}{\operatorname{se}(\hat\beta_1)}
+  = \frac{\hat\beta_1 - \beta_1}{s / \sqrt{S_{xx}}} \sim t_{n-2}
+$$ {#eq-t}
+
+elde edilir.
+
+**$H_0\colon \beta_1 = 0$ testi.** Test istatistiği $t = \hat\beta_1 / \operatorname{se}(\hat\beta_1)$, iki yönlü $p$-değeri ise $2\,P(T_{n-2} \ge |t|)$ biçimindedir. Küçük bir $p$-değeri, $x$ ile $Y$'nin ortalaması arasında doğrusal bir ilişki bulunduğuna dair kanıttır. Büyük bir $p$-değeri ilişki olmadığını göstermez: ilişki doğrusal olmayabilir ya da örneklem onu belirlemek için çok küçük olabilir.
+
+**Güven aralığı.** $\beta_1$ için %$100(1-\alpha)$ güven aralığı
+
+$$
+\hat\beta_1 \pm t_{n-2,\,1-\alpha/2} \; \frac{s}{\sqrt{S_{xx}}}
+$$ {#eq-ci-b1}
+
+biçimindedir; burada $t_{n-2,\,1-\alpha/2}$, $t_{n-2}$ dağılımının $1-\alpha/2$ kantilidir. Güven düzeyi *yöntemin* bir özelliğidir: aynı modelden alınan tekrarlı örneklemlerde, bu şekilde oluşturulan aralıkların %$100(1-\alpha)$ kadarı gerçek $\beta_1$ değerini içerir. Uygulama (@sec-app) bunu gözlemlemenizi sağlar. $\alpha$ düzeyindeki iki yönlü test, $H_0\colon\beta_1 = 0$ hipotezini tam olarak @eq-ci-b1 aralığı 0'ı içermediğinde reddeder.
+
+$\beta_0$ hakkındaki çıkarsama aynı biçimdedir; yalnızca $\operatorname{se}(\hat\beta_1)$ yerine $\operatorname{se}(\hat\beta_0)$ kullanılır. $x = 0$ anlamlı bir değer olmadıkça nadiren ilgi çeker.
+
+A4 sağlanmıyor ama A1–A3 sağlanıyorsa, $\beta_1$ için $t$ tabanlı test ve aralık büyük örneklemlerde yaklaşık olarak geçerli kalır; çünkü $\hat\beta_1$ hataların ağırlıklı bir toplamıdır ve tek bir $x_i$ değeri $S_{xx}$ toplamına baskın olmadıkça (biçimsel olarak $\max_i (x_i - \bar x)^2 / S_{xx} \to 0$) merkezi limit teoremi uygulanır. Tüm bu sonuçlar A1–A3 varsayımlarına dayanır; bu varsayımlar 5. Derste artık grafikleriyle kontrol edilir. Örneğin @fig-cars, durma mesafelerinin yayılımının hızla birlikte arttığını düşündürmektedir; bu da A2 hakkında kuşku doğurur.
+
+## Ortalama yanıtın tahmini ve yeni bir gözlemin öngörüsü {#sec-prediction}
+
+Seçilen bir $x_0$ değerinde iki farklı soru vardır:
+
+1. **Ortalama yanıt** $\mu_0 = \beta_0 + \beta_1 x_0$ **nedir?** Örneğin 20 mph hızla giden tüm otomobillerin ortalama durma mesafesi.
+2. **Yeni bir gözlem** $Y_0 = \beta_0 + \beta_1 x_0 + \varepsilon_0$ **ne olacaktır?** Örneğin 20 mph hızda test edilecek bir sonraki otomobilin durma mesafesi.
+
+Her ikisi de aynı nokta tahminini, $\hat y_0 = \hat\beta_0 + \hat\beta_1 x_0$ değerini kullanır, ancak belirsizlikleri farklıdır.
+
+**Ortalama yanıt.** $\hat y_0 = \bar Y + \hat\beta_1 (x_0 - \bar x)$ yazılır ve $\operatorname{Cov}(\bar Y, \hat\beta_1) = 0$ kullanılırsa
+
+$$
+\operatorname{Var}(\hat y_0) = \sigma^2 \left( \frac{1}{n} + \frac{(x_0 - \bar x)^2}{S_{xx}} \right)
+$$
+
+elde edilir.
+
+**Yeni gözlem.** Yeni hata $\varepsilon_0$ örneklemden bağımsızdır; bu nedenle öngörü hatası $Y_0 - \hat y_0$ sıfır ortalamaya ve şu varyansa sahiptir:
+
+$$
+\operatorname{Var}(Y_0 - \hat y_0) = \sigma^2 + \operatorname{Var}(\hat y_0)
+= \sigma^2 \left( 1 + \frac{1}{n} + \frac{(x_0 - \bar x)^2}{S_{xx}} \right) .
+$$
+
+A1–A4 altında $\sigma$ yerine $s$ konulursa iki aralık elde edilir:
+
+$$
+\mu_0 \text{ için güven aralığı:} \quad
+\hat y_0 \pm t_{n-2,\,1-\alpha/2} \; s \sqrt{\frac{1}{n} + \frac{(x_0 - \bar x)^2}{S_{xx}}}
+$$ {#eq-ci-mean}
+
+$$
+Y_0 \text{ için öngörü aralığı:} \quad
+\hat y_0 \pm t_{n-2,\,1-\alpha/2} \; s \sqrt{1 + \frac{1}{n} + \frac{(x_0 - \bar x)^2}{S_{xx}}}
+$$ {#eq-pi}
+
+Bu formüllerden üç özellik çıkar:
+
+- **Her iki aralık da $x_0 = \bar x$ noktasında en dardır** ve $x_0$ verilerin merkezinden uzaklaştıkça genişler. $x$'in gözlenen aralığının dışında (*ekstrapolasyon*), aralıklar ayrıca doğrunun orada da geçerli olduğu yönündeki test edilemeyen varsayıma dayanır.
+- **Öngörü aralığı her zaman daha geniştir**, çünkü yeni gözlemin $\varepsilon_0$ hatasını da hesaba katmak zorundadır.
+- **Yalnızca güven aralığı sıfır genişliğe iner.** $n$ büyüdükçe ve $x$ değerleri $S_{xx} \to \infty$ olacak biçimde yayıldıkça, hem $1/n$ hem de $(x_0-\bar x)^2/S_{xx}$ sıfıra gider, $s \to \sigma$ ve $t_{n-2,\,0.975} \to z_{0.975} \approx 1.96$ olur. Dolayısıyla $\mu_0$ için %95 güven aralığı tek bir nokta olan $\mu_0$ değerine daralır, ancak %95 öngörü aralığının yarı genişliği $1.96\,\sigma$ değerine, toplam genişliği ise yaklaşık $3.92\,\sigma$ değerine yaklaşır. Daha fazla veri bize ortalama hakkında daha çok şey söyler, ancak tek bir gözlemin rastgeleliğini ortadan kaldıramaz.
+
+Son bir uyarı: öngörü aralığı A4 varsayımına güven aralığından çok daha fazla bağlıdır. Güven aralığı bir ortalamayla ilgilidir, bu nedenle hatalar normal olmadığında merkezi limit teoremi yardımcı olur. Öngörü aralığı ise tek bir hatayla, $\varepsilon_0$ ile ilgilidir ve hiçbir veri miktarı bu hatayı normal yapamaz. Hatalar çarpık ya da kalın kuyrukluysa, öngörü aralığının kapsama olasılığı çok büyük örneklemlerde bile yanlış olabilir.
+
+## R ile çözümlü örnek {#sec-example}
+
+Şimdi bu dersteki tüm hesaplamaları `cars` verisi için yapıyoruz: önce formüllerden elle, sonra R'nin yerleşik fonksiyonlarıyla; ardından ikisinin aynı sonucu verdiğini kontrol ediyoruz. Tüm kodlar yalnızca temel R kullanır ve yeni bir R oturumunda çalışır. Burada rastgele sayı kullanılmadığından `set.seed()` gerekmez; bu fonksiyon uygulama bölümünde (@sec-app) kullanılır.
+
+```{r}
+#| label: cars-hand
+x <- cars$speed                  # speed (mph)
+y <- cars$dist                   # stopping distance (ft)
+n <- length(x)
+
+# Least-squares estimates (Equation 3)
+Sxx <- sum((x - mean(x))^2)
+Sxy <- sum((x - mean(x)) * (y - mean(y)))
+b1  <- Sxy / Sxx
+b0  <- mean(y) - b1 * mean(x)
+
+# Fitted values, residuals and s^2 (Equation 7)
+yhat <- b0 + b1 * x
+e    <- y - yhat
+SSE  <- sum(e^2)
+s2   <- SSE / (n - 2)
+s    <- sqrt(s2)
+
+# Sums of squares and R^2 (Equations 8 and 9)
+SST <- sum((y - mean(y))^2)
+SSR <- sum((yhat - mean(y))^2)
+R2  <- SSR / SST
+
+# Standard errors (Equations 5 and 6, sigma replaced by s)
+se_b1 <- s / sqrt(Sxx)
+se_b0 <- s * sqrt(1 / n + mean(x)^2 / Sxx)
+
+# t-test of H0: beta1 = 0 and 95% CI (Equations 11 and 12)
+t_b1  <- b1 / se_b1
+p_b1  <- 2 * pt(abs(t_b1), df = n - 2, lower.tail = FALSE)
+q     <- qt(0.975, df = n - 2)
+ci_b1 <- b1 + c(-1, 1) * q * se_b1
+
+round(c(b0 = b0, b1 = b1, s = s, R2 = R2, se_b1 = se_b1,
+        t = t_b1, ci_low = ci_b1[1], ci_high = ci_b1[2]), 4)
+```
+
+Aynı nicelikler `lm()` ile; her birinin elle hesaplamayla aynı olduğu da kontrol edilmektedir:
+
+```{r}
+#| label: cars-lm
+fit <- lm(dist ~ speed, data = cars)
+cf  <- summary(fit)$coefficients
+stopifnot(
+  isTRUE(all.equal(unname(coef(fit)), c(b0, b1))),
+  isTRUE(all.equal(sigma(fit), s)),
+  isTRUE(all.equal(summary(fit)$r.squared, R2)),
+  isTRUE(all.equal(SST, SSR + SSE)),
+  isTRUE(all.equal(R2, cor(x, y)^2)),
+  isTRUE(all.equal(unname(cf[, "Std. Error"]), c(se_b0, se_b1))),
+  isTRUE(all.equal(cf["speed", "t value"], t_b1)),
+  isTRUE(all.equal(cf["speed", "Pr(>|t|)"], p_b1)),
+  isTRUE(all.equal(unname(confint(fit)["speed", ]), ci_b1)),
+  abs(sum(e)) < 1e-8,              # Equation 4
+  abs(sum(x * e)) < 1e-8
+)
+summary(fit)
+```
+
+**Yorum.** Hız 1 mph arttığında *ortalama* durma mesafesi yaklaşık `r round(b1, 2)` ft artmaktadır; mph başına bu artış için %95 güven aralığı `r round(ci_b1[1], 2)` ile `r round(ci_b1[2], 2)` ft arasındadır. Metrik birimlerle (1 mph = 1.609344 km/sa, 1 ft = 0.3048 m) bu değer, km/sa başına yaklaşık `r round(b1 * 0.3048 / 1.609344, 3)` metreye karşılık gelir. $t$ istatistiği `r n - 2` serbestlik derecesiyle `r round(t_b1, 2)` değerini alır; dolayısıyla eğim 0'dan çok açık biçimde farklıdır ($p < 10^{-11}$). Doğru, durma mesafesindeki değişkenliğin %`r round(100 * R2)` kadarını açıklar ($R^2 =$ `r round(R2, 3)`) ve artık standart hatası $s =$ `r round(s, 2)` ft olarak bulunur. Sabit terim (`r round(b0, 2)` ft) negatiftir ve fiziksel bir anlamı yoktur: doğrunun hız 0 iken aldığı değerdir ve bu hız gözlenen en küçük hızın çok altındadır (@sec-model).
+
+**$x_0 = 20$ mph noktasındaki aralıklar.** @eq-ci-mean ve @eq-pi aralıklarını elle hesaplıyor ve `predict()` ile karşılaştırıyoruz:
+
+```{r}
+#| label: cars-intervals
+x0  <- 20
+y0  <- b0 + b1 * x0
+h0  <- 1 / n + (x0 - mean(x))^2 / Sxx
+ci0 <- y0 + c(-1, 1) * q * s * sqrt(h0)       # mean response
+pi0 <- y0 + c(-1, 1) * q * s * sqrt(1 + h0)   # new observation
+
+new <- data.frame(speed = x0)
+p_ci <- predict(fit, new, interval = "confidence")
+p_pi <- predict(fit, new, interval = "prediction")
+stopifnot(isTRUE(all.equal(unname(p_ci[1, ]), c(y0, ci0))),
+          isTRUE(all.equal(unname(p_pi[1, ]), c(y0, pi0))))
+rbind(confidence = p_ci[1, ], prediction = p_pi[1, ])
+```
+
+20 mph hızda tahmini *ortalama* durma mesafesi `r round(y0, 1)` ft, %95 güven aralığı ise `r round(ci0[1], 1)` ile `r round(ci0[2], 1)` ft arasıdır. Buna karşın, 20 mph hızda test edilen *tek* bir otomobilin `r round(pi0[1], 1)` ile `r round(pi0[2], 1)` ft arasında bir mesafeye ihtiyaç duyacağı öngörülür: öngörü aralığı yaklaşık `r round(diff(pi0) / diff(ci0), 1)` kat daha geniştir. @fig-cars-bands her iki bandı da tüm hız aralığı boyunca gösterir.
+
+```{r}
+#| label: fig-cars-bands
+#| fig-cap: "`cars` verisi, en küçük kareler doğrusu, ortalama yanıt için %95 güven bandı (kesikli) ve yeni bir gözlem için %95 öngörü bandı (noktalı)."
+#| fig-width: 6
+#| fig-height: 4
+grid <- data.frame(speed = seq(4, 25, length.out = 200))
+cb <- predict(fit, grid, interval = "confidence")
+pb <- predict(fit, grid, interval = "prediction")
+plot(dist ~ speed, data = cars, pch = 19, col = "grey40",
+     ylim = range(pb, cars$dist),
+     xlab = "Speed (mph)", ylab = "Stopping distance (ft)")
+matlines(grid$speed, cb, lty = c(1, 2, 2), lwd = c(2, 1, 1),
+         col = "steelblue")
+matlines(grid$speed, pb[, 2:3], lty = 3, lwd = 1.5,
+         col = "firebrick")
+legend("topleft", bty = "n",
+       legend = c("Fitted line", "95% CI (mean)", "95% PI (new)"),
+       lty = c(1, 2, 3),
+       col = c("steelblue", "steelblue", "firebrick"))
+```
+
+@fig-cars-bands incelendiğinde, yüksek hızlardaki birkaç gözlemin öngörü bandına yakın ya da bandın dışında olduğu, düşük hızlarda ise noktaların bandın epey içinde kaldığı görülür. Bu, @fig-cars üzerinde daha önce fark edilen artan yayılımdır ve A2 varsayımının sağlanmayabileceğine işaret eder. 5. Ders bu örneğe geri dönecektir.
+
+Bu sonuçları üretmek için kullanılan hesaplama ortamı:
+
+```{r}
+#| label: session-info
+print(sessionInfo(), locale = FALSE)
+```
+
+## Etkileşimli uygulama {#sec-app}
+
+*Fit, intervals and sampling variability* (Uyum, aralıklar ve örnekleme değişkenliği) adlı uygulama, gerçek doğrusunu sizin seçtiğiniz modelden (@eq-model) veri üretir. Gerçek değerler bilindiği için, tahminlerin ve aralıkların tekrarlı örneklemlerde nasıl davrandığını görebilirsiniz; bunu hiçbir tek gerçek veri kümesi gösteremez. $x$ değerleri her tohum (seed) için bir kez çekilir ve sonra sabit tutulur; düğmeler yalnızca hataları yeniden çeker, tıpkı sabit $x$ değerli modelde (@sec-model) olduğu gibi. $\beta_1$ ve $\sigma$ kaydırıcıları hareket ettirildiğinde aynı standartlaştırılmış hatalar korunur, böylece yalnızca yapılan değişikliğin etkisini görürsünüz; yeni hataları yalnızca "New sample" (yeni örneklem) düğmesi çeker. Uygulamanın arayüzü İngilizcedir.
+
+::: {.content-visible when-format="html"}
+```{=html}
+<iframe src="../../site-apps/01-simple-regression/" width="100%"
+        height="760" style="border: 1px solid #dee2e6;"
+        title="Etkileşimli uygulama: uyum, aralıklar ve örnekleme değişkenliği"
+        loading="lazy"></iframe>
+```
+
+[Uygulamayı yeni bir sekmede açın](https://ammar-homaida-statistics.github.io/applied-regression-lessons/site-apps/01-simple-regression/){target="_blank"}. Uygulama tamamen tarayıcınızda çalışır; ilk açılış 10–30 saniye sürer.
+:::
+
+::: {.content-visible when-format="pdf"}
+![Varsayılan ayarlarıyla uygulama (seed 2026, $n = 50$, $\beta_1 = 1$, $\sigma = 2$, $x_0 = 8$, %95), "Repeat 200 samples" düğmesine bir kez tıklandıktan sonra. Tahminler ve aralıklar, bu bölümün sonundaki R kodunun çıktısıyla aynıdır.](../../shared/images/app-01-simple-regression.png){#fig-app width="100%" fig-alt="1. Ders uygulamasının ekran görüntüsü: solda kontroller; sağda uydurulan doğru, gerçek doğru, güven ve öngörü bantlarını içeren serpilme grafiği; grafiğin altında tahminler ve aralıklar tabloları."}
+
+```{=latex}
+\begin{center}
+\begin{minipage}[c]{0.22\textwidth}
+\includegraphics[width=\linewidth]{../../shared/images/qr-01-simple-regression.png}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.74\textwidth}\raggedright
+Uygulama bir web tarayıcısında çalışır; herhangi bir kurulum gerekmez. QR kodunu telefonla okutun ya da
+\url{https://ammar-homaida-statistics.github.io/applied-regression-lessons/site-apps/01-simple-regression/}
+adresini açın. İlk açılış 10--30 saniye sürer.
+\end{minipage}
+\end{center}
+```
+:::
+
+**Denenecekler.**
+
+- **$n$ değerini artırın.** Ortalama için güven bandı uydurulan doğruya doğru daralır, ancak öngörü bandı yaklaşık $1.96\,\sigma$ yarı genişliğinde sabitlenir (@sec-prediction).
+- **$x_0$ değerini $x$ değerlerinin merkezinden uzaklaştırın.** Her iki aralık da genişler. Veri aralığının ($0 \le x \le 10$) dışında (*ekstrapolasyon*) daha da genişlerler ve ancak doğru orada da geçerliyse doğrudurlar.
+- **$\sigma$ değerini artırın.** Tüm bantlar genişler ve $R^2$ düşer, ancak uydurulan doğru gerçek doğru etrafında sistematik bir hata olmadan dağılmaya devam eder (@sec-properties).
+- **"New sample" düğmesine birkaç kez tıklayın.** Uydurulan doğru gerçek doğru etrafında hareket eder; bu hareket, $\operatorname{se}(\hat\beta_1)$ ile ölçülen örnekleme değişkenliğidir.
+- **"Repeat 200 samples" düğmesine tıklayın.** Uygulama, $\beta_1$ için oluşturulan 200 güven aralığından gerçek $\beta_1$ değerini içerenlerin oranını bildirir. Bu oran nominal düzeye yakın olmalıdır; %95 düzeyinde Monte Carlo hatası yaklaşık ±1.5 yüzde puandır.
+
+**Uygulamanın varsayılan görünümünün yeniden üretilmesi.** Varsayılan ayarlarla uygulama, aşağıdaki kodun ürettiği veriyi ve sayıları birebir gösterir; böylece ekrandaki her sayıyı kontrol edebilirsiniz.
+
+```{r}
+#| label: app-defaults
+set.seed(2026)                    # app default seed
+n_app  <- 50                      # sample size
+beta0  <- 2                       # true intercept
+beta1  <- 1                       # true slope
+sigma  <- 2                       # error standard deviation
+x0_app <- 8                       # point for the intervals
+
+x_app <- runif(n_app, 0, 10)      # drawn once, then held fixed
+y_app <- beta0 + beta1 * x_app + rnorm(n_app, 0, sigma)
+
+fit_app <- lm(y_app ~ x_app)
+new_app <- data.frame(x_app = x0_app)
+round(coef(fit_app), 4)
+ci_app <- predict(fit_app, new_app, interval = "confidence")
+pi_app <- predict(fit_app, new_app, interval = "prediction")
+round(rbind(confidence = ci_app[1, ],
+            prediction = pi_app[1, ]), 4)
+```
+
+```{r}
+#| label: app-defaults-check
+#| include: false
+# Hidden check: the course function used by the app generates the same data.
+set.seed(2026)
+x_chk <- runif(50, 0, 10)
+y_chk <- slr_simulate_y(x_chk, beta0 = 2, beta1 = 1, sigma = 2)
+stopifnot(identical(x_chk, x_app), identical(y_chk, y_app))
+# ... and so does the app's own data function (shared/R/slr.R).
+smp_chk <- slr_app_sample(seed = 2026, n = 50, sample_id = 0)
+stopifnot(identical(smp_chk$x, x_app),
+          identical(slr_app_y(smp_chk, 2, 1, 2), y_app))
+```
+
+## Temel formüller {#sec-key-formulas}
+
+::: {.callout-tip}
+## Temel formüller: basit doğrusal regresyon
+
+**Model.** $Y_i = \beta_0 + \beta_1 x_i + \varepsilon_i$; $\operatorname{E}(\varepsilon_i) = 0$, $\operatorname{Var}(\varepsilon_i) = \sigma^2$, hatalar ilişkisiz (kesin çıkarsama için normal).
+
+**Tahminler.** $S_{xx} = \sum (x_i - \bar x)^2$, $S_{xy} = \sum (x_i - \bar x)(y_i - \bar y)$,
+$$\hat\beta_1 = \frac{S_{xy}}{S_{xx}}, \qquad \hat\beta_0 = \bar y - \hat\beta_1 \bar x .$$
+
+**Özellikler.** $\operatorname{E}(\hat\beta_j) = \beta_j$, $\operatorname{Var}(\hat\beta_1) = \sigma^2/S_{xx}$, $\operatorname{Var}(\hat\beta_0) = \sigma^2(1/n + \bar x^2/S_{xx})$, $\operatorname{Cov}(\hat\beta_0, \hat\beta_1) = -\bar x \sigma^2 / S_{xx}$.
+
+**Hata varyansı.** $s^2 = \mathrm{SSE}/(n-2)$, $\operatorname{E}(s^2) = \sigma^2$.
+
+**Uyum.** $\mathrm{SST} = \mathrm{SSR} + \mathrm{SSE}$, $R^2 = \mathrm{SSR}/\mathrm{SST} = r^2$.
+
+**Eğim hakkında çıkarsama.** $T = (\hat\beta_1 - \beta_1)/(s/\sqrt{S_{xx}}) \sim t_{n-2}$; güven aralığı: $\hat\beta_1 \pm t_{n-2,\,1-\alpha/2}\, s/\sqrt{S_{xx}}$.
+
+**$x_0$ noktasında** ($\hat y_0 = \hat\beta_0 + \hat\beta_1 x_0$ ve $h_0 = 1/n + (x_0 - \bar x)^2/S_{xx}$ ile):
+$$
+\begin{aligned}
+\text{Ortalama için güven aralığı:}\quad & \hat y_0 \pm t_{n-2,\,1-\alpha/2}\, s\sqrt{h_0}, \\
+\text{Yeni bir } Y_0 \text{ için öngörü aralığı:}\quad & \hat y_0 \pm t_{n-2,\,1-\alpha/2}\, s\sqrt{1 + h_0} .
+\end{aligned}
+$$
+:::
+
+## Alıştırmalar {#sec-exercises}
+
+::: {.content-visible when-format="html"}
+Tam R koduyla çözümler (İngilizce ve Arapça): [İngilizce](../../en/solutions/01-simple-regression.qmd) · [Arapça](../../ar/solutions/01-simple-regression.qmd).
+:::
+
+::: {.content-visible when-format="pdf"}
+Tam R koduyla çözümler (İngilizce): <https://ammar-homaida-statistics.github.io/applied-regression-lessons/en/solutions/01-simple-regression.html>
+:::
+
+Yalnızca temel R kullanın. Elle hesapladığınız her sonucu `lm()`, `confint()` ya da `predict()` ile kontrol edin.
+
+**Alıştırma 1 ($s^2$ tahmin edicisinin dayandığı iki özdeşlik).** @sec-properties, iki sonucu kanıtsız kullandı.
+
+(a) $\mathrm{SSE} = S_{yy} - \hat\beta_1^2 S_{xx}$ olduğunu gösterin. *İpucu:* $e_i = (y_i - \bar y) - \hat\beta_1 (x_i - \bar x)$ yazın.
+
+(b) A1–A3 altında $\operatorname{E}(S_{yy}) = (n-1)\sigma^2 + \beta_1^2 S_{xx}$ olduğunu gösterin. *İpucu:* $Y_i - \bar Y = \beta_1 (x_i - \bar x) + (\varepsilon_i - \bar\varepsilon)$.
+
+(c) (a) şıkkını `cars` verisi üzerinde sayısal olarak, (b) şıkkını simülasyonla kontrol edin.
+
+**Alıştırma 2 ($t$ istatistiği yalnızca $r$ ve $n$ değerlerine bağlıdır).**
+
+(a) $H_0\colon \beta_1 = 0$ için test istatistiğinin $t = r\sqrt{n-2}\,/\sqrt{1 - r^2}$ biçiminde yazılabileceğini gösterin; burada $r$ örneklem korelasyonudur. *İpucu:* Alıştırma 1'in (a) şıkkını ve @eq-r2-r eşitliğini kullanın.
+
+(b) $n = 5$ ve $n = 100$ için iki yönlü $p$-değerini 0.05'in altına düşüren en küçük $|r|$ değerini bulun. Bu karşılaştırma, *istatistiksel olarak anlamlı* bir eğim ile *güçlü* bir doğrusal ilişki arasındaki fark hakkında ne söylemektedir?
+
+**Alıştırma 3 (elle hesaplama).** Aşağıdaki beş gözlemi ele alın:
+
+| $x$ | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|
+| $y$ | 2 | 4 | 5 | 4 | 5 |
+
+(a) Yalnızca hesap makinesi kullanarak $\bar x$, $\bar y$, $S_{xx}$, $S_{xy}$, $\hat\beta_0$ ve $\hat\beta_1$ değerlerini, tahmin edilen değerleri ve artıkları hesaplayın. Artıkların @eq-resid-constraints içindeki iki kısıtı da sağladığını kontrol edin.
+
+(b) $t_{3,\,0.975} = 3.182$ değerini kullanarak SSE, $s^2$, $R^2$, $\operatorname{se}(\hat\beta_1)$ değerlerini, $H_0\colon \beta_1 = 0$ için $t$ istatistiğini ve $\beta_1$ için %95 güven aralığını hesaplayın. Eğim %5 düzeyinde 0'dan anlamlı biçimde farklı mıdır?
+
+(c) $R^2$ oldukça büyük görünmesine karşın test $H_0$ hipotezini reddetmemektedir. Nedenini Alıştırma 2'yi kullanarak açıklayın.
+
+(d) Tüm sonuçlarınızı R ile kontrol edin.
+
+**Alıştırma 4 (ortalama ağırlık ve boy, `women`).** R ile birlikte gelen `women` verisi, 30–39 yaş arasındaki Amerikalı kadınların 15 farklı boy (inç, in) için ortalama ağırlığını (libre, lb) verir.
+
+(a) Ağırlığın boy üzerine regresyonunu uydurun. $\hat\beta_1$ değerini inç başına libre ve cm başına kg cinsinden yorumlayın (1 in = 2.54 cm, 1 lb = 0.45359237 kg).
+
+(b) Sabit terimin burada yararlı bir anlamı var mıdır? Açıklayın.
+
+(c) $R^2$ değerini bildirin. Ardından artıkları boya karşı çizin. Hangi örüntüyü görüyorsunuz ve bu örüntü bir regresyonu yalnızca $R^2$ ile değerlendirmek hakkında ne söylüyor (@sec-fit)?
+
+**Alıştırma 5 (`women` için aralıklar: neyin öngörüsü yapılıyor?).**
+
+(a) 66 inç boy için ortalama yanıtın %95 güven aralığını ve %95 öngörü aralığını @eq-ci-mean ve @eq-pi ile hesaplayın. Her ikisini `predict()` ile kontrol edin.
+
+(b) `?women` yardım sayfasını okuyun. Her satır çok sayıda kadın üzerinden alınmış bir ortalamadır. (a) şıkkındaki öngörü aralığı hangi yeni niceliğe karşılık gelir? Bu veriler 66 inç boyundaki *tek* bir kadının ağırlığı için öngörü aralığı verebilir mi? Açıklayın.
+
+(c) Alıştırma 4'ün (c) şıkkındaki yanıtınızı kullanarak her iki aralık konusunda temkinli olmak için bir neden daha verin.
+
+**Alıştırma 6 (eğim aralığının kapsama olasılığı, simülasyonla).** $n = 50$ alın; `set.seed(2026)` komutundan sonra $x_1, \ldots, x_n$ değerlerini $U(0, 10)$ dağılımından bir kez çekin ve sabit tutun. $\beta_0 = 2$ ve $\beta_1 = 1$ olsun.
+
+(a) Normal hatalar ve $\sigma = 2$ ile 1000 örneklem üretin, her birinde $\beta_1$ için %95 güven aralığını (@eq-ci-b1) hesaplayın ve $\beta_1$ değerini içeren aralıkların oranını kaydedin. Monte Carlo standart hatası $\sqrt{0.95 \times 0.05/1000}$ göz önüne alındığında sonuç 0.95 ile tutarlı mıdır?
+
+(b) (a) şıkkını $\sigma_i = 0.4\,x_i$ ile tekrarlayın; böylece A2 sağlanmaz (ortalama $\sigma_i$ yine 2'ye yakındır).
+
+(c) (b) durumunda $\hat\beta_1$ tahmin edicisinin kesin standart sapmasını, $\sqrt{\sum k_i^2 \sigma_i^2}$ (@sec-properties), hesaplayın ve 1000 örneklem üzerinden ortalama tahmini standart hatayla karşılaştırın. Bu karşılaştırmayı (b) şıkkında bulduğunuz kapsama oranını açıklamak için kullanın.
+
+**Alıştırma 7 ($x$ değerlerinin seçimi).** $x$ değerleri $[0, 10]$ aralığında herhangi bir yerde olmak üzere $n = 10$ gözlem alabilirsiniz.
+
+(a) A tasarımı 0'dan 10'a kadar eşit aralıklı 10 değer kullanır. B tasarımı beş gözlemi 0'a, beşini 10'a yerleştirir. Her tasarım için $\operatorname{Var}(\hat\beta_1)/\sigma^2$ değerini hesaplayın. Hangisi daha kesindir ve kaç kat?
+
+(b) B tasarımının, $n = 10$ ve $x_i \in [0, 10]$ olan tüm tasarımlar arasında $S_{xx}$ değerini en büyük yaptığını gösterin. *İpucu:* $x \in [0, 10]$ için $x^2 \le 10x$.
+
+(c) B tasarımı uygulamada neden nadiren kullanılır? Dört gözlemin 0'da, ikisinin 5'te ve dördünün 10'da olduğu uzlaşmacı tasarım için $\operatorname{Var}(\hat\beta_1)/\sigma^2$ değerini hesaplayın ve A ile B tasarımlarıyla karşılaştırın.
+
+## Terimler sözlüğü {#sec-glossary}
+
+<!-- PDF only: \textar{} sets a short Arabic term right-to-left in Amiri.
+     Raw LaTeX blocks are dropped from the HTML output. -->
+```{=latex}
+\newfontfamily\arabicfont[Script=Arabic,Renderer=HarfBuzz]{Amiri}
+\providecommand{\textar}[1]{{\arabicfont\textdir TRT #1}}
+```
+
+```{r}
+#| label: tbl-glossary
+#| tbl-cap: "1. Derste tanıtılan terimler: Türkçe, İngilizce ve Arapça."
+#| echo: false
+g <- read.csv("../../shared/glossary.csv", fileEncoding = "UTF-8",
+              stringsAsFactors = FALSE)
+g <- g[g$lesson == 1, c("term_tr", "term_en", "term_ar")]
+if (knitr::is_latex_output()) {
+  g$term_ar <- sprintf("\\textar{%s}", g$term_ar)   # RTL in the PDF
+}
+names(g) <- c("Türkçe", "İngilizce", "Arapça")
+knitr::kable(g, row.names = FALSE, escape = FALSE,
+             align = c("l", "l", "r"))   # Arabic column right-aligned
+```
+
+## Kaynaklar {#sec-references}
+
+- Anscombe, F. J. (1973). Graphs in statistical analysis. *The American Statistician*, 27(1), 17–21. <https://doi.org/10.1080/00031305.1973.10478966>
+- Ezekiel, M. (1930). *Methods of Correlation Analysis*. Wiley. (`cars` verisinin özgün kaynağı; R'nin `?cars` yardım sayfasında belirtildiği gibi.)
+- Montgomery, D. C., Peck, E. A., & Vining, G. G. (2021). *Introduction to Linear Regression Analysis* (6th ed.). Wiley.
+- R Core Team (2025). *R: A Language and Environment for Statistical Computing*. R Foundation for Statistical Computing, Vienna, Austria. <https://www.R-project.org/>
+- Weisberg, S. (2014). *Applied Linear Regression* (4th ed.). Wiley.

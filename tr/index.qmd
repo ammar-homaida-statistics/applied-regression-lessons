@@ -1,0 +1,34 @@
+---
+title: "Uygulamalı Regresyon Analizi: En Küçük Kareler Yönteminden Büzülme Tahmin Edicilerine"
+format: html
+---
+
+::: {.callout-note}
+## Örnek ders
+
+Bu bölüm, dersin Türkçe sürümünden bir örnektir: şimdilik yalnızca 1. Ders Türkçeye çevrilmiştir. 1. Dersin alıştırma çözümleri İngilizce ve Arapça olarak mevcuttur. Dersin tamamının Türkçe sürümü, İngilizce ve Arapça sürümler tamamlandıktan sonra hazırlanacaktır.
+:::
+
+Bu ders, doğrusal regresyonu basit en küçük kareler yönteminden çoklu doğrusal bağlantı durumunda kullanılan yanlı (büzülme) tahmin edicilerine kadar ele alır. Lisans son sınıf ve yüksek lisans başlangıç düzeyindeki öğrencilere yöneliktir. Her derste bir metin (web sayfası ve PDF), çözümleri herkese açık alıştırmalar, etkileşimli bir uygulama ve İngilizce–Arapça–Türkçe bir terimler sözlüğü bulunur.
+
+## Dersler
+
+1. [Basit doğrusal regresyon: tahmin ve çıkarsama](lessons/01-simple-regression.qmd) (çözümler: [İngilizce](../en/solutions/01-simple-regression.qmd), [Arapça](../ar/solutions/01-simple-regression.qmd))
+2. Matris gösteriminde çoklu regresyon
+3. Çoklu regresyonda çıkarsama ve öngörü
+4. Nitel açıklayıcı değişkenler, etkileşimler ve model seçimi
+5. Regresyon tanılaması ve iyileştirme yöntemleri
+6. Çoklu doğrusal bağlantı: sonuçları ve belirlenmesi
+7. Yanlı tahmin: yan–varyans dengesi, HKO ölçütleri ve kanonik biçim
+8. Ridge regresyon (lasso ile kısa bir karşılaştırma)
+9. Liu ve Liu tipi tahmin ediciler
+10. Tahmin edicilerin Monte Carlo karşılaştırması
+11. Kapsamlı vaka çalışması
+
+*2.–11. Dersler İngilizce ve Arapça olarak yayımlandıkça [İngilizce](../en/index.qmd) ve [Arapça](../ar/index.qmd) sayfalarda yer alacaktır.*
+
+**Yazar:** [Dr. Ammar Homaida (İstatistik)](../en/about.qmd)
+
+## Lisans
+
+Metin: [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Kod: MIT.

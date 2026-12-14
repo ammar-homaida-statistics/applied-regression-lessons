@@ -1,0 +1,17 @@
+# Settings for every page under tr/
+# TURKISH SAMPLE: Lesson 1 only (decided 14 Dec 2026; course plan §6).
+# The full Turkish version starts after Lesson 11.
+# Format options only. PDF output is switched on per page:
+# lessons declare  format: {html: default, pdf: default}
+# Interface labels: Quarto ships a Turkish set (no language: block needed).
+# Tested 14 Dec 2026 (pandoc + LuaLaTeX): babel loads Turkish via
+# \babelprovide[import], so no active shorthands (: ! =); Latin Modern
+# has all Turkish letters (ğ ş ı İ) and no fi-ligature problem.
+lang: tr
+
+pdf-engine: lualatex
+documentclass: article
+papersize: a4
+toc: true
+number-sections: true
+colorlinks: true
