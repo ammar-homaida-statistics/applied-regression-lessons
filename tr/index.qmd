@@ -25,7 +25,7 @@ Bu ders, doğrusal regresyonu basit en küçük kareler yönteminden çoklu doğ
 10. Tahmin edicilerin Monte Carlo karşılaştırması
 11. Kapsamlı vaka çalışması
 
-*2.–11. Dersler İngilizce ve Arapça olarak yayımlandıkça [İngilizce](../en/index.qmd) ve [Arapça](../ar/index.qmd) sayfalarda yer alacaktır.*
+*2.–11. Dersler yayımlandıkça [İngilizce](../en/index.qmd) ve [Arapça](../ar/index.qmd) ana sayfalarda yer alacaktır.*
 
 **Yazar:** [Dr. Ammar Homaida (İstatistik)](../en/about.qmd)
 

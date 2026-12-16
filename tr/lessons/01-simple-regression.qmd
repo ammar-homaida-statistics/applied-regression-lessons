@@ -18,7 +18,7 @@ Bu dersin sonunda şunları yapabileceksiniz:
 5. $x_0$ noktasındaki ortalama yanıt için güven aralığını yeni bir gözlem için öngörü aralığından ayırt etmek, her ikisini hesaplamak ve $n$ büyüdükçe öngörü aralığının genişliğinin neden sıfıra inmediğini açıklamak.
 :::
 
-*Not.* R kodu ve çıktıları İngilizcedir. R çıktısıyla tutarlılık için bu derste ondalık ayırıcı olarak nokta kullanılmıştır (örneğin 0.05).
+*Not.* Bu ders, dersin Türkçe sürümünden bir örnektir; alıştırma çözümleri [İngilizce](https://ammar-homaida-statistics.github.io/applied-regression-lessons/en/solutions/01-simple-regression.html) ve [Arapça](https://ammar-homaida-statistics.github.io/applied-regression-lessons/ar/solutions/01-simple-regression.html) olarak mevcuttur. R kodu ve çıktıları İngilizcedir. R çıktısıyla tutarlılık için bu derste ondalık ayırıcı olarak nokta kullanılmıştır (örneğin 0.05).
 
 ```{r}
 #| label: setup
@@ -30,7 +30,7 @@ source("../../shared/R/slr.R")
 
 ## Sezgi {#sec-intuition}
 
-Regresyon basit bir soruyu yanıtlar: *açıklayıcı değişken $x$ değiştikçe, yanıt değişkeni $Y$'nin ortalama değeri nasıl değişir?* @fig-cars klasik bir örneği gösterir: R ile birlikte gelen `cars` verisi, 1920'lerde kaydedilmiş 50 otomobilin hızını (mil/saat, mph) ve durmak için gereken mesafeyi (ayak, ft) içerir. Daha hızlı giden otomobillerin durmak için açıkça daha uzun bir mesafeye ihtiyaç duyduğu ve noktaların artan bir eğilim etrafında dağıldığı görülmektedir.
+Regresyon basit bir soruyu yanıtlar: *açıklayıcı değişken (bağımsız değişken) $x$ değiştikçe, yanıt değişkeni (bağımlı değişken) $Y$'nin ortalama değeri nasıl değişir?* @fig-cars klasik bir örneği gösterir: R ile birlikte gelen `cars` verisi, 1920'lerde kaydedilmiş 50 otomobilin hızını (mil/saat, mph) ve durmak için gereken mesafeyi (ft / foot) içerir. Daha hızlı giden otomobillerin durmak için açıkça daha uzun bir mesafeye ihtiyaç duyduğu ve noktaların artan bir eğilim etrafında dağıldığı görülmektedir.
 
 ```{r}
 #| label: fig-cars
@@ -204,7 +204,7 @@ $$ {#eq-var-b0}
 
 elde edilir. @eq-var-b1, eğimin nasıl kesin biçimde tahmin edileceğini gösterir: daha fazla gözlem ve $x$ değerlerinin daha geniş yayılımı $S_{xx}$ değerini artırır. $\bar x > 0$ olduğunda negatif kovaryans sezgiseldir: gereğinden dik bir doğru, $(\bar x, \bar y)$ noktasından geçebilmek için gereğinden düşük bir sabit terime sahip olmalıdır.
 
-**Gauss–Markov teoremi.** A1–A3 altında, $Y_1, \ldots, Y_n$ cinsinden doğrusal ve yansız olan tüm tahmin ediciler arasında en küçük kareler tahmin edicileri en küçük varyansa sahiptir: bunlar *en iyi doğrusal yansız tahmin edicilerdir* (BLUE). Bunu 2. Derste matris biçiminde kanıtlayacağız. Teoremin *söylemediği* şeye dikkat edin: yanlı bir tahmin edici daha küçük bir hata kareler ortalamasına sahip olabilir. Bu gözlem, 7.–9. Derslerdeki büzülme tahmin edicilerinin çıkış noktasıdır.
+**Gauss–Markov teoremi.** A1–A3 altında, $Y_1, \ldots, Y_n$ cinsinden doğrusal ve yansız olan tüm tahmin ediciler arasında en küçük kareler tahmin edicileri en küçük varyansa sahiptir: bunlar *en iyi doğrusal yansız tahmin edicilerdir* (BLUE). Bunu 2. Derste matris biçiminde kanıtlayacağız. Teoremin *söylemediği* şeye dikkat edin: yanlı bir tahmin edici daha küçük bir hata kareler ortalamasına (HKO; mean squared error) sahip olabilir. Bu gözlem, 7.–9. Derslerdeki **büzülme tahmin edicilerinin** (shrinkage estimators) çıkış noktasıdır. Bu tahmin ediciler, en küçük kareler tahminlerini sıfıra (ya da önceden seçilmiş bir hedefe) doğru çekerek küçük bir yanlılık karşılığında varyansı azaltır. Türkçe kaynaklarda bunlar için *daraltma* ya da *küçültme tahmin edicileri* adları da kullanılır.
 
 **$\sigma^2$ parametresinin tahmini.** Artık kareler toplamı $\mathrm{SSE} = \sum e_i^2$ ile gösterilir. Kısa bir hesap $\mathrm{SSE} = S_{yy} - \hat\beta_1^2 S_{xx}$ sonucunu verir. A1–A3 altında $\operatorname{E}(S_{yy}) = (n-1)\sigma^2 + \beta_1^2 S_{xx}$ ve $\operatorname{E}(\hat\beta_1^2) = \operatorname{Var}(\hat\beta_1) + \beta_1^2 = \sigma^2/S_{xx} + \beta_1^2$ olur. Dolayısıyla
 
@@ -323,7 +323,9 @@ Seçilen bir $x_0$ değerinde iki farklı soru vardır:
 1. **Ortalama yanıt** $\mu_0 = \beta_0 + \beta_1 x_0$ **nedir?** Örneğin 20 mph hızla giden tüm otomobillerin ortalama durma mesafesi.
 2. **Yeni bir gözlem** $Y_0 = \beta_0 + \beta_1 x_0 + \varepsilon_0$ **ne olacaktır?** Örneğin 20 mph hızda test edilecek bir sonraki otomobilin durma mesafesi.
 
-Her ikisi de aynı nokta tahminini, $\hat y_0 = \hat\beta_0 + \hat\beta_1 x_0$ değerini kullanır, ancak belirsizlikleri farklıdır.
+Bu derste **tahmin** (estimation) sözcüğü bilinmeyen bir parametre ya da ortalama için, **öngörü** (prediction) sözcüğü ise henüz gözlenmemiş bir rastgele değişken, yani gelecekteki bir gözlem için kullanılır. Günlük dilde ve bazı kaynaklarda "tahmin" her iki anlamda da kullanıldığı için bu ayrım burada açıkça belirtilmiştir.
+
+Her iki soru da aynı sayıyı, $\hat y_0 = \hat\beta_0 + \hat\beta_1 x_0$ değerini kullanır: birincisinde bu sayı $\mu_0$ için bir nokta tahmini, ikincisinde $Y_0$ için bir nokta öngörüsüdür. Ancak iki durumdaki belirsizlik farklıdır.
 
 **Ortalama yanıt.** $\hat y_0 = \bar Y + \hat\beta_1 (x_0 - \bar x)$ yazılır ve $\operatorname{Cov}(\bar Y, \hat\beta_1) = 0$ kullanılırsa
 
